@@ -48,7 +48,8 @@ NATIVE_SOURCES = {
     "early_accumulation_radar": (
         ("crypto", "research/v13-crypto-alpha-evidence", "research_archive/v13_crypto/latest.json", True),
         ("v11", "research/v11-pattern-evidence", "research_archive/v11/latest.json", False),
-        ("equity", "research/v13-alpha-evidence", "research_archive/v13/latest.json", False)),
+        ("equity", "research/v13-alpha-evidence", "research_archive/v13/latest.json", False),
+        ("adaptive", "research/v18-adaptive-evidence", "research_archive/v18/latest.json", False)),
     "eaverse": (
         ("release_panel", "@external", "eaverse_paper_panel.json", True),
         ("strategy_version", "@default", "eaverse/research.py", False)),
@@ -173,6 +174,63 @@ def safe_number(value):
         return None
 
 
+def adaptive_ear_study(report):
+    if not isinstance(report,dict) or not str(report.get("schema","")).startswith("EAR.adaptive.v18"):
+        return {"status":"V18_SOURCE_UNAVAILABLE","validated_alpha":False}
+    counts=report.get("rule_statuses",{})
+    if not isinstance(counts,dict):
+        counts={}
+    return {"status":"ACTUAL_NATIVE_V18_TESTS_RESEARCH_ONLY",
+            "actual_tests":report.get("total_actual_tests"),"unique_rules":report.get("unique_rules"),
+            "historical_observations":report.get("historical_observations"),
+            "first_seen_observations":report.get("first_seen_observations"),
+            "native_discovery_statuses":counts,
+            "observed_lanes":report.get("test_lanes",{}),
+            "active_frozen_locks":len(report.get("active_locks",[])),
+            "paper_mark_candidates":len(report.get("mark_paper",[])),
+            "validated_alpha":False,"automatic_promotion":False}
+
+
+def h054_band_study(book_state):
+    """Independently compare observed, matched simulation NAVs; no executable fills."""
+    cohort=book_state.get("research_shadows",{})
+    if not cohort or cohort.get("schema")!="h054.band_challenger.first_seen.v1":
+        return {"status":"WAITING_FIRST_MATCHED_OBSERVATION","validated_alpha":False}
+    books=cohort.get("books",{})
+    if set(books)!={"20pp","25pp","30pp"} or cohort.get("paper_approved") is not False or cohort.get("live_approved") is not False:
+        return {"status":"SHADOW_CONTRACT_INVALID","validated_alpha":False}
+    stamps=None
+    metrics={}
+    try:
+        start=cohort["started_ms"]
+        for name,b in sorted(books.items()):
+            if b["start_ms"]!=start:
+                raise ValueError("inconsistent start")
+            ts=[(x["candle_ms"],x["observed_ms"]) for x in b["ticks"]]
+            nav=[safe_number(x["nav"]) for x in b["ticks"]]
+            if not ts or ts!=sorted(set(ts)) or any(t[1]<start for t in ts) or any(v is None or v<=0 for v in nav):
+                raise ValueError("incomplete observation")
+            if stamps is not None and stamps!=ts:
+                raise ValueError("unmatched observation windows")
+            stamps=ts
+            peak=10000.;dd=0.
+            for v in nav:
+                peak=max(peak,v);dd=max(dd,1-v/peak)
+            metrics[name]={"observations":len(nav),"return_pct":100*(nav[-1]/10000.-1),
+                           "max_drawdown_pct":100*dd,"simulated_trades":len(b["trades"]),
+                           "continuity_gap_count":sum(g["count"] for g in b.get("continuity_gaps",[]))}
+    except (KeyError,TypeError,ValueError):
+        return {"status":"SHADOW_WINDOWS_UNMATCHED_OR_INVALID","validated_alpha":False}
+    baseline=metrics["30pp"]["return_pct"]
+    for v in metrics.values():
+        v["difference_vs_30pp_pp"]=v["return_pct"]-baseline
+    return {"status":"MATCHED_FIRST_SEEN_QUOTE_COSTED_SIMULATION_RESEARCH_ONLY",
+            "matched_observations":len(stamps),"books":metrics,
+            "skipped_observations":len(cohort.get("skipped",[])),
+            "assumption":"top-of-book reference; realized execution depth is not verified",
+            "validated_alpha":False,"automatic_promotion":False}
+
+
 def native_summary(repo, contents):
     """Explicit repo-native semantics; the output is NOT synthesized alpha."""
     j = {k: json_obj(raw) for k, raw in contents.items()}
@@ -202,7 +260,10 @@ def native_summary(repo, contents):
              "pending_forward_horizons": a.get("pending_future_outcomes"),
              "frozen_crypto_trials": a.get("frozen_trials"),
              "v11_matured_cases": b.get("matured_case_control_samples")}
-        asof = a.get("asof_utc")
+        adaptive=j.get("adaptive",{})
+        m["adaptive_v18"]=adaptive_ear_study(adaptive)
+        clocks=[t for t in (utc(a.get("asof_utc")),utc(adaptive.get("asof"))) if t is not None]
+        asof=max(clocks).isoformat() if clocks else None
     elif repo == "eaverse":
         panel = j.get("release_panel", {})
         m = {"panel_keys": sorted(panel)[:25] if isinstance(panel, dict) else [],
@@ -250,6 +311,7 @@ def native_summary(repo, contents):
              "approved_reason": a.get("why"), "bar": a.get("last_bar"),
              "independent_band30_ticks": len(b.get("ticks", [])),
              "independent_band30_finalized": b.get("finalized"),
+             "band_challenger_research":h054_band_study(b),
              "live_verdicts": {k: v.get("live_verdict") for k, v in h.items()},
              "paper_verdicts": {k: v.get("verdict") for k, v in h.items()}}
         asof = a.get("updated_at")
@@ -510,7 +572,9 @@ def native_study(repo, contents):
         return {"status": ("WAITING_FOR_REAL_4H_OUTCOMES" if s.get("modeled_outcomes") == 0
                            else "OUTCOMES_PRESENT_NOT_AUTOMATIC_ALPHA"),
                 "v13_modeled_outcomes": s.get("modeled_outcomes"),
-                "pending_horizons": s.get("pending_future_outcomes"), "validated_alpha": False}
+                "pending_horizons": s.get("pending_future_outcomes"),
+                "adaptive_v18":adaptive_ear_study(j.get("adaptive",{})),
+                "validated_alpha": False}
     if repo == "federal-incentive-radar":
         a, s = j.get("h083", {}), j.get("forward", {})
         return {"status": "H083_RESEARCH_NOT_TWO_COMPLETED_FORWARD_MONTHS"
@@ -524,6 +588,7 @@ def native_study(repo, contents):
         return {"status": "INDEPENDENT_PAPER_OBSERVATION_ONLY",
                 "paper_rules": sorted(k for k, v in a.items()
                                       if v.get("verdict") == "PAPER_ACCEPT"),
+                "band_challenger_research":h054_band_study(j.get("independent_band30",{})),
                 "live_authorized": False}
     if repo == "eaverse":
         return {"status": "RELEASE_PAPER_SOURCE_REQUIRES_NATIVE_RESEARCH_GATES",

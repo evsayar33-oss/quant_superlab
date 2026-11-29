@@ -24,6 +24,34 @@ def record(t, sha="a", asof=None):
 
 
 class MeshEvidenceContract(unittest.TestCase):
+    def test_new_ear_source_represents_actual_tests_and_does_not_promote(self):
+        adaptive={"schema":"EAR.adaptive.v18.1","asof":"2026-11-29T20:00:00Z",
+                  "total_actual_tests":1056,"unique_rules":967,"first_seen_observations":517,
+                  "rule_statuses":{"DISCOVERY_PROMISING":33},"test_lanes":{"synthesis":9},
+                  "active_locks":[],"mark_paper":[]}
+        contents={"adaptive":json.dumps(adaptive).encode()}
+        study=native_study("early_accumulation_radar",contents)["adaptive_v18"]
+        self.assertEqual(study["actual_tests"],1056)
+        self.assertEqual(study["observed_lanes"],{"synthesis":9})
+        self.assertFalse(study["validated_alpha"])
+        m,asof=native_summary("early_accumulation_radar",contents)
+        self.assertEqual(m["adaptive_v18"],study)
+        self.assertEqual(asof,"2026-11-29T20:00:00+00:00")
+
+    def test_h054_requires_identically_matched_prospective_books(self):
+        from research.portfolio_qualification.mesh import h054_band_study
+        books={k:{"start_ms":100,"ticks":[{"candle_ms":90,"observed_ms":100,"nav":10000.},
+                                          {"candle_ms":190,"observed_ms":200,"nav":10010.+i}],
+                  "trades":[]} for i,k in enumerate(("20pp","25pp","30pp"))}
+        state={"research_shadows":{"schema":"h054.band_challenger.first_seen.v1","started_ms":100,
+                            "books":books,"paper_approved":False,"live_approved":False}}
+        result=h054_band_study(state)
+        self.assertEqual(result["matched_observations"],2)
+        self.assertFalse(result["validated_alpha"])
+        self.assertLess(result["books"]["20pp"]["difference_vs_30pp_pp"],0)
+        books["20pp"]["ticks"].pop()
+        self.assertEqual(h054_band_study(state)["status"],"SHADOW_WINDOWS_UNMATCHED_OR_INVALID")
+
     def test_all_ten_projects_have_native_source_contracts(self):
         self.assertEqual(len(NATIVE_SOURCES), 10)
         from research.portfolio_qualification.audit import load_catalog
