@@ -10,7 +10,7 @@ from unittest.mock import patch
 from research.portfolio_qualification.mesh import (
     SCHEMA, NATIVE_SOURCES, append_snapshot, bist_training_only,
     digest, f1_shadow_study, ict_holdout, native_study, native_summary,
-    read_chain, snapshot,
+    read_chain, snapshot, raw_source, MAX_SOURCE_BYTES, MAX_RELEASE_PANEL_BYTES,
 )
 
 
@@ -202,6 +202,24 @@ class MeshEvidenceContract(unittest.TestCase):
             "release_panel": json.dumps(x).encode()})
         self.assertEqual(a, "2026-11-23T08:00:00Z")
         self.assertEqual(m["reported_entries"], 2)
+
+    def test_eaverse_published_panel_above_generic_source_limit(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "eaverse_paper_panel.json"
+            payload = {"schema": 1, "published_at": "2026-11-29T16:00:00Z",
+                       "entries": [{"id": "paper"}], "research": {"details": "x" * 7_300_000}}
+            path.write_text(json.dumps(payload))
+            raw, pin = raw_source(d, "@external", path.name, {}, path)
+            self.assertGreater(len(raw), MAX_SOURCE_BYTES)
+            self.assertTrue(pin.startswith("release-"))
+            metrics, clock = native_summary("eaverse", {"release_panel": raw})
+            self.assertEqual(metrics["reported_entries"], 1)
+            self.assertEqual(clock, payload["published_at"])
+            self.assertTrue(metrics["native_research_present"])
+            with path.open("wb") as f:
+                f.truncate(MAX_RELEASE_PANEL_BYTES + 1)
+            with self.assertRaisesRegex(ValueError, "EXCEEDS_BOUNDED_BYTES"):
+                raw_source(d, "@external", path.name, {}, path)
 
     def test_h054_paper_denial_not_live(self):
         m, _ = native_summary("h054_spot_bot", {

@@ -33,6 +33,8 @@ RESULT_SCHEMA = "QS.mesh.research_design_study.v1"
 SHA = re.compile(r"^[0-9a-f]{40}$")
 BRANCH = re.compile(r"^[A-Za-z0-9._/-]{1,110}$")
 MAX_SOURCE_BYTES = 3000000
+# Match Eaverse panel.py publisher bound (16 MiB), not the narrower native-code limit.
+MAX_RELEASE_PANEL_BYTES = 16 * 1024 * 1024
 MAX_ROWS = 25000
 
 # Primary/secondary sources have different roles. No retrospective first-seen
@@ -131,7 +133,13 @@ def raw_source(root, ref, path, pins, release_file=None):
         p = Path(release_file)
         if p.name != path or not p.is_file():
             raise FileNotFoundError("EXTERNAL_SOURCE_MISMATCH")
-        data = p.read_bytes()
+        # Bounded read: do not drop legitimate published panels or read an
+        # arbitrarily large file into memory. Other native source caps stay fixed.
+        limit = MAX_RELEASE_PANEL_BYTES
+        with p.open("rb") as source:
+            data = source.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("NATIVE_SOURCE_EXCEEDS_BOUNDED_BYTES")
         pin = "release-" + hashlib.sha256(data).hexdigest()
     elif ref == "@default":
         data = (root / path).read_bytes()
@@ -141,7 +149,7 @@ def raw_source(root, ref, path, pins, release_file=None):
             pins[ref] = fetch_branch(root, ref)
         pin = pins[ref]
         data = git(root, ["show", pin + ":" + path])
-    if len(data) > MAX_SOURCE_BYTES:
+    if ref != "@external" and len(data) > MAX_SOURCE_BYTES:
         raise ValueError("NATIVE_SOURCE_EXCEEDS_BOUNDED_BYTES")
     return data, pin
 
