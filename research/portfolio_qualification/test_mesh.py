@@ -221,6 +221,28 @@ class MeshEvidenceContract(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "EXCEEDS_BOUNDED_BYTES"):
                 raw_source(d, "@external", path.name, {}, path)
 
+    def test_us_f1_shadow_observation_clock_not_session_date(self):
+        shadow = {"sessions": 10, "control": {"last_date": "2026-11-27"},
+                  "candidate": {"last_date": "2026-11-27"}}
+        _, asof = native_summary("us_f1_bot", {"shadow": json.dumps(shadow).encode()})
+        self.assertIsNone(asof)
+        shadow["last_observed_utc"] = "2026-11-28T01:32:00Z"
+        _, asof = native_summary("us_f1_bot", {"shadow": json.dumps(shadow).encode()})
+        self.assertEqual(asof, "2026-11-28T01:32:00+00:00")
+
+    def test_ict_metadata_capture_is_not_strategy_proof(self):
+        status = {"schema": "ICT.prospective_source_status.v1", "captured_utc": "2026-11-28T17:29:44Z",
+                  "ledger_head_sha256": "a"*64, "record_count": 9, "exact_markets": ["BTC", "ETH", "XAG"],
+                  "proxy_markets": ["NQ"], "failed_source_count": 3, "research_only": True,
+                  "paper_approved": False, "live_allowed": False, "historical_bars_are_not_prospective_signals": True}
+        m, asof = native_summary("islem_onerisi_alarmi", {"prospective_status": json.dumps(status).encode()})
+        self.assertEqual(asof, "2026-11-28T17:29:44+00:00")
+        self.assertEqual(m["native_raw_capture_count"], 9)
+        self.assertTrue(m["captures_are_not_strategy_forward_outcomes"])
+        status["paper_approved"] = True
+        _, asof = native_summary("islem_onerisi_alarmi", {"prospective_status": json.dumps(status).encode()})
+        self.assertIsNone(asof)
+
     def test_h054_paper_denial_not_live(self):
         m, _ = native_summary("h054_spot_bot", {
             "paper_status": b'{"equity":987,"why":"PAPER_ONLY"}',

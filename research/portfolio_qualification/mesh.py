@@ -83,7 +83,8 @@ NATIVE_SOURCES = {
         ("historical", "reports", "validation_reports/historical_replay_summary.json", False)),
     "islem_onerisi_alarmi": (
         ("strategy_book", "@default", "STRATEGY_BOOK.md", True),
-        ("forward", "@default", "results/forward_test_nq_spx_xau.csv", False)),
+        ("forward", "@default", "results/forward_test_nq_spx_xau.csv", False),
+        ("prospective_status", "research/ict-firstseen-ohlcv", "observations/ict/source_status.json", False)),
 }
 # These are NOT generic alpha thresholds. They are minimum evidence quantities
 # for reporting descriptive research, never auto-certification of a strategy.
@@ -260,7 +261,13 @@ def native_summary(repo, contents):
              "shadow_sessions": b.get("sessions"),
              "shadow_closed_control": len(b.get("control", {}).get("closed_cycles", [])),
              "shadow_closed_candidate": len(b.get("candidate", {}).get("closed_cycles", []))}
-        asof = s.get("date")  # session date, NOT timestamp evidence.
+        # Native session dates are not observation timestamps. New paired
+        # shadow state writes record the actual successful collection time.
+        shadow_stamp = utc(b.get("last_observed_utc"))
+        session_match = (b.get("control", {}).get("last_date") ==
+                         b.get("candidate", {}).get("last_date"))
+        m["shadow_last_session"] = b.get("control", {}).get("last_date") if session_match else None
+        asof = shadow_stamp.isoformat() if shadow_stamp and session_match and m["shadow_last_session"] else None
     elif repo == "bist_orderflow_quant":
         a, b, live = j.get("variants", {}), j.get("backtest", {}), j.get("daily_state", {})
         m = {"historical_variant_count": len(a.get("variants", [])),
@@ -285,6 +292,26 @@ def native_summary(repo, contents):
         m = {"strategy_book_bytes": len(contents.get("strategy_book", b"")),
              "forward_csv_present": "forward" in contents,
              "historical_holdout_is_prospective": False}
+        status = j.get("prospective_status", {})
+        if (isinstance(status, dict)
+                and status.get("schema") == "ICT.prospective_source_status.v1"
+                and status.get("research_only") is True
+                and status.get("paper_approved") is False
+                and status.get("live_allowed") is False
+                and status.get("historical_bars_are_not_prospective_signals") is True
+                and re.fullmatch(r"[a-f0-9]{64}", str(status.get("ledger_head_sha256", "")))
+                and isinstance(status.get("record_count"), int)
+                and status["record_count"] > 0
+                and isinstance(status.get("exact_markets"), list)
+                and isinstance(status.get("proxy_markets"), list)):
+            stamp = utc(status.get("captured_utc"))
+            if stamp:
+                asof = stamp.isoformat()
+                m.update(native_raw_capture_count=status["record_count"],
+                         exact_markets=status["exact_markets"], proxy_markets=status["proxy_markets"],
+                         failed_source_count=status.get("failed_source_count"),
+                         source_head_sha256=status["ledger_head_sha256"],
+                         captures_are_not_strategy_forward_outcomes=True)
     return m, asof
 
 
