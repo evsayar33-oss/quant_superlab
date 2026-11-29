@@ -50,7 +50,7 @@ def review_report(report, *, label=None):
             "registered_schema":registered,"classification":"KNOWN_SCHEMA_BLOCKED" if registered else "UNMAPPED_REPORT_BLOCKED",
             "records":receipts,"central_lab_accept":False,"paper_approved":False,"live_allowed":False}
 
-def review_cohort(cohort):
+def review_cohort(cohort, *, with_robustness=False):
     panel=cohort["panel"]
     if panel["sha256"]!=digest({k:v for k,v in panel.items() if k!="sha256"}):
         raise ValueError("COHORT_HASH_MISMATCH")
@@ -72,7 +72,9 @@ def review_cohort(cohort):
               "strategy_definition":json.dumps(cohort["selected_spec"],sort_keys=True),
               "methodology_sha256":cohort["methodology_sha256"],"source_evidence_sha256":panel["sha256"],
               "benchmark":"cash only; not independently matched","read_only_research":True}
-    return {"pbo":pbo,"dsr":dsr,"gate":gate.review(passport),"independent_arithmetic":True,
+    from . import robustness
+    diagnostics=robustness.review(values[train:],selected,panel["sha256"]) if with_robustness else None
+    return {"pbo":pbo,"dsr":dsr,"robustness":diagnostics,"gate":gate.review(passport),"independent_arithmetic":True,
             "central_lab_accept":False,"paper_approved":False,"live_allowed":False}
 
 def main():
