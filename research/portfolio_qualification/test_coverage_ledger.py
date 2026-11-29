@@ -30,3 +30,13 @@ class CoverageLedger(unittest.TestCase):
         self.db.execute("UPDATE combination_cursor SET next_rank='2'")
         with self.assertRaisesRegex(ValueError,"BEYOND"):
             c.inspect(self.db)
+
+    def test_long_exact_chunk_and_focus_visits(self):
+        chunk=10**70
+        self.db.execute("UPDATE combination_cursor SET next_rank=?", (str(chunk*1024+12),))
+        self.db.execute("INSERT INTO combination_cursor VALUES('ABC','1d','focus_core_visit','v1','999')")
+        self.db.execute("INSERT INTO combination_debt_bits VALUES(?,?,?,?,?,?,?,?)",
+                        ("ABC","1d","exact","v1",f"~{len(str(chunk)):06d}:{chunk}","blocked_data",b"\x08",1))
+        result=c.inspect(self.db)
+        self.assertEqual(result["asset_frame_lanes"],1)
+        self.assertEqual(result["lanes"][0]["blocked"],"4")

@@ -3,9 +3,14 @@ from collections import defaultdict
 import re
 
 CHUNK=1024
-VISITS={"technical_visit","event_visit"}
+VISITS={"technical_visit","event_visit","focus_core_visit","focus_extension_visit"}
 
 def _number(value,padded=False):
+    if padded and isinstance(value,str) and value.startswith("~"):
+        match=re.fullmatch(r"~([0-9]{6}):([1-9][0-9]*)",value)
+        if not match or len(match[2])<=40 or int(match[1])!=len(match[2]):
+            raise ValueError("CHUNK_ENCODING")
+        return int(match[2])
     if not isinstance(value,str) or not re.fullmatch(r"[0-9]+",value):
         raise ValueError("RANK_ENCODING")
     if padded:
