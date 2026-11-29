@@ -59,8 +59,17 @@ def audit_record(row, kind="technical"):
 
 def inspect_db(path):
     counts, errors = Counter(), []
+    cohort_diagnostics=[]
+    rank_ledger={"status":"not_in_checkpoint","lanes":[]}
     with sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True) as db:
         db.row_factory = sqlite3.Row
+        from . import coverage_ledger
+        try:
+            rank_ledger=coverage_ledger.inspect(db)
+        except (ValueError,TypeError,OverflowError) as exc:
+            counts["invalid"]+=1
+            rank_ledger={"status":"invalid","lanes":[]}
+            errors.append({"id":"combination_rank_ledger","error":str(exc)})
         for kind, sql in (("technical", "SELECT * FROM attempts WHERE policy<>''"),
                           ("event", "SELECT * FROM event_trials WHERE calendar<>''")):
             for row in db.execute(sql):
@@ -76,10 +85,21 @@ def inspect_db(path):
         counts["archived_not_replayed"] = db.execute("SELECT count(*) FROM attempts WHERE policy=''").fetchone()[0] + db.execute("SELECT count(*) FROM event_trials WHERE calendar=''").fetchone()[0]
         if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='foundry_cohorts'").fetchone():
             from . import eaverse_report_gate
-            for row in db.execute("SELECT evidence,forward,status FROM foundry_cohorts"):
-                cohort=json.loads(row[0])
+            # Bounded diagnostic work per execution; every cohort still gets
+            # arithmetic verification. Rotate a deterministic daily window.
+            import datetime
+            total=db.execute("SELECT count(*) FROM foundry_cohorts").fetchone()[0]
+            start=(datetime.date.today().toordinal()*24)%max(1,total)
+            for i,row in enumerate(db.execute("SELECT evidence,forward,status FROM foundry_cohorts ORDER BY rowid")):
+                cohort={}
                 try:
-                    receipt=eaverse_report_gate.review_cohort(cohort)
+                    cohort=json.loads(row[0])
+                    sample=(i-start)%max(1,total)<24
+                    receipt=eaverse_report_gate.review_cohort(cohort,with_robustness=sample)
+                    if sample:
+                        cohort_diagnostics.append({"id":cohort["selected_id"],"diagnostic":receipt["robustness"]})
+                    else:
+                        counts["cohort_resampling_deferred"]+=1
                     counts["cohorts_reproduced"]+=1
                     counts["cohort_pbo_available"]+=int(receipt["pbo"] is not None)
                     counts["cohort_dsr_available"]+=int(receipt["dsr"] is not None)
@@ -96,6 +116,7 @@ def inspect_db(path):
                     if len(errors)<50:
                         errors.append({"id":cohort.get("selected_id"),"error":str(exc)})
     return {"schema": SCHEMA, "counts": dict(counts), "errors": errors,
+            "rank_ledger":rank_ledger,"cohort_resampling":cohort_diagnostics,
             "central_lab_accept": False, "paper_approved": False, "live_allowed": False}
 
 
