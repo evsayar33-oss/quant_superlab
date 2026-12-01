@@ -241,8 +241,21 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
             log.append({"coin": c, "rule": "*", "params": "", "stage": "S0",
                         "why": f"{y:.1f} yıl veri var, en az {sc.get('min_years', 3.0)} yıl gerekli"})
     coins = [c for c, y in years.items() if y >= sc.get("min_years", 3.0)]
+    rule_names = list(rules.RULES) if sc.get("rules", "all") == "all" else list(sc["rules"])
+    # Independent descriptive history lane; no candidate from this lane
+    # is admitted to stage 1 or the existing validation gate.
+    short=[c for c, y in years.items() if 0<y<sc.get("min_years",3.0)]
+    short_results={"scope":"SHORT_HISTORY_RESEARCH_ONLY","coins":short,"rules":rule_names,"planned_cells":0,"measured_cells":0,"errors":{}}
+    if short:
+        try:
+            short_stats,short_errors,short_jobs=sweep(subpanel(p,short),rule_names,exit_id,side,costs,workers)
+            short_results.update(planned_cells=short_jobs*len(short),measured_cells=sum(len(v) for d in short_stats.values() for v in d.values()),
+                                 results={rn:{str(i):{c:{"sharpe_bar":float(v[0]) if np.isfinite(v[0]) else None,"return":float(v[1]) if np.isfinite(v[1]) else None} for c,v in g.items()} for i,g in d.items()} for rn,d in short_stats.items()},
+                                 errors={str(k):str(v) for k,v in short_errors.items()})
+        except Exception as exc:
+            short_results["errors"]={"run":type(exc).__name__+": "+str(exc)[:300]}
     if not coins:
-        return {"error": "no coin has enough history", "log": log}
+        return {"error":"no coin has enough history for qualification","log":log,"short_history_research":short_results}
     q = subpanel(p, coins)
     rule_names = list(rules.RULES) if sc.get("rules", "all") == "all" else list(sc["rules"])
     print(f"[screen] sweeping {len(rule_names)} rules x full grids on {len(coins)} coins ...")
@@ -271,7 +284,8 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
     s2 = cfg.get("stage2", {})
     s2_info = {"enabled": bool(s2.get("enabled", False)), "trials": 0, "candidates": 0}
     if s2_info["enabled"]:
-        base = [k for k, r in rows.items() if r["stage"] not in ("S0", "S1")]   # passed S1
+        # Do not require standalone success before a confirmation or exit trial.
+        base=list(rows)
         s2_info["candidates"] = len(base)
         filters = list(s2.get("filters", ["none"]))
         exits = [int(x) for x in s2.get("exits", [exit_id])]
@@ -285,7 +299,7 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
             fam_count.setdefault(r["family"], {}).setdefault(r["rule"], 0)
             fam_count[r["family"]][r["rule"]] += 1
         fams = sorted(fam_count, key=lambda f: -sum(fam_count[f].values()))[:top_fam]
-        reps = {f: max(fam_count[f], key=fam_count[f].get) for f in fams}
+        reps = {"x:"+rn:rn for rn in rule_names}
         # extra confirmation rules (config stage2.combos.extra_confirm): paired with EVERY candidate,
         # same family allowed (e.g. SMC BOS + FVG), whether or not they passed stage 1 themselves
         for r_x in (s2.get("combos", {}) or {}).get("extra_confirm", []) or []:
@@ -317,6 +331,8 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
         for (c, tag), v in summ.items():
             trial_srs.append(v[0])
         s2_info["trials"] = len(summ)
+        s2_info["planned_trials"]=len(jobs)
+        s2_info["research_trials"]=[{"coin":c,"variant":tag,"spec":meta[(c,tag)],"sharpe_bar":float(v[0]) if np.isfinite(v[0]) else None,"return":float(v[1]) if np.isfinite(v[1]) else None} for (c,tag),v in summ.items()]
         n_trials = max(1, len(trial_srs))
         # robust pick per candidate: score = min(own Sharpe, mean of its neighbours)
         new_cands = {}
@@ -357,7 +373,7 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
                         if sc_ > best_sc:
                             best, best_sc = tag, sc_
                             best_share = float(np.mean([n[2] > 0 for n in nbs])) if nbs else None
-                if best and best_sc > rows[k]["sharpe_bar"]:      # a combo must beat the rule alone
+                if best and best_sc > rows[k]["sharpe_bar"]:      # qualification remains unchanged
                     new_cands[(c, rn, best)] = {"coin": c, "stage_no": 2, "param_share": pshare,
                                                 "nb_share": None if best_share is None or pshare is None else min(pshare, best_share),
                                                 "spec": meta[(c, best)]}
@@ -388,7 +404,7 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
     funnel2 = funnel_of(st2, len(st2), 0) if st2 else []
     return {"rows": rows, "series": series, "log": log, "funnel": funnel, "funnel2": funnel2, "stage2": s2_info,
             "n_trials": n_trials, "n_variant_runs": n_jobs, "errors": errors, "coins": coins, "candidates_total": total,
-            "years": {c: round(y, 2) for c, y in years.items()}, "data_start": str(p.index[0]),
+            "short_history_research":short_results, "years": {c: round(y, 2) for c, y in years.items()}, "data_start": str(p.index[0]),
             "data_end": str(p.index[-1]), "ppy": ppy, "first_valid": {c: str(t) for c, t in fv.items()}}
 
 

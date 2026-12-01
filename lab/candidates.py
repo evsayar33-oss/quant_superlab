@@ -76,7 +76,7 @@ class RuleCandidate:
         self.staged = staged
         self.stage2_top = stage2_top
         self.sizes = list(sizes) if sizes is not None else list(range(len(SIZE_GRID)))
-        self.max_variants = 1500
+        # All configured grid variants are enumerated; no fixed random discard.
         self.overlays = list(overlays or [])
         self.confirm = rules.RULES[confirm] if confirm else None
         self.confirm_within = list(confirm_within) if isinstance(confirm_within, (list, tuple)) else [confirm_within]
@@ -99,10 +99,6 @@ class RuleCandidate:
                                 if self.confirm:
                                     prm.update({"_cparams": cp, "_cwithin": cw})
                                 out.append(Variant(self._key(gp, f, e, 0, prm), prm))
-            if len(out) > self.max_variants:   # very large spaces (e.g. combos): seeded random search
-                import random
-                rnd = random.Random(42)
-                out = rnd.sample(out, self.max_variants)
         elif stage == 3:  # position-sizing study on the best exits
             for s in seeds or []:
                 for z in self.sizes:
