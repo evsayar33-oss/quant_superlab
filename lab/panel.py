@@ -64,6 +64,11 @@ class Panel:
         def wide(col):
             return pd.DataFrame({t: d[col] for t, d in data.items()}).sort_index()
         c = wide("Close")
+        # Preserve provider OHLCV availability BEFORE the legacy convenience
+        # fill. Independent strict research never uses manufactured price bars.
+        ro, rh, rl, rv = (wide(k).reindex(c.index) for k in ("Open", "High", "Low", "Volume"))
+        observed = (np.isfinite(c) & np.isfinite(ro) & np.isfinite(rh) & np.isfinite(rl) & np.isfinite(rv)
+                    & (c > 0) & (ro > 0) & (rh >= np.maximum(ro,c)) & (rl <= np.minimum(ro,c)) & (rl > 0) & (rv >= 0))
         c = c.where(c > 0).ffill(limit=5)
         o, h, l = (wide(k).reindex(c.index) for k in ("Open", "High", "Low"))
         o = o.where(o > 0, c); h = h.where(h > 0, c); l = l.where(l > 0, c)
@@ -71,7 +76,9 @@ class Panel:
         v = wide("Volume").reindex(c.index).fillna(0)
         if bench is not None:
             bench = bench.reindex(bench.index.union(c.index)).sort_index().ffill().reindex(c.index)
-        return Panel(o.where(c.notna()), h.where(c.notna()), l.where(c.notna()), c, v, bench, {}, name)
+        result = Panel(o.where(c.notna()), h.where(c.notna()), l.where(c.notna()), c, v, bench, {}, name)
+        result.extra["source_ohlcv_valid"] = observed.reindex(index=c.index,columns=c.columns).fillna(False).astype(bool)
+        return result
 
     @staticmethod
     def from_close(c: pd.DataFrame, seed: int = 0, name: str = "synthetic") -> "Panel":

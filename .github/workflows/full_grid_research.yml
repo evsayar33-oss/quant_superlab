@@ -1,0 +1,78 @@
+name: Exact full grid research (NO TRADING)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '25 4 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'lab/full_grid.py'
+      - 'lab/panel.py'
+      - '.github/workflows/full_grid_research.yml'
+      - 'config/arena.yaml'
+      - 'config/universes.yaml'
+  pull_request:
+    paths:
+      - 'lab/full_grid.py'
+      - 'lab/panel.py'
+      - 'tests/test_coverage_continuity.py'
+      - '.github/workflows/full_grid_research.yml'
+permissions:
+  contents: write
+concurrency:
+  group: exact-full-grid-evidence
+  cancel-in-progress: false
+jobs:
+  full-grid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_coverage_continuity.py -v
+      - uses: actions/cache@v4
+        if: github.event_name != 'pull_request'
+        with:
+          path: data/cache
+          key: full-grid-candles-${{ github.run_id }}
+          restore-keys: full-grid-candles-
+      - name: Restore independent evidence branch
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          STATE="$RUNNER_TEMP/full-grid-evidence"
+          BRANCH=refs/heads/research/full-grid-evidence
+          REMOTE="$(git ls-remote --heads origin "$BRANCH")"
+          if test -n "$REMOTE"; then
+            git fetch --depth=1 origin "$BRANCH"
+            git worktree add --detach "$STATE" FETCH_HEAD
+          else
+            git worktree add --detach "$STATE" HEAD
+          fi
+          mkdir -p "$STATE/evidence/full_grid"
+          echo "GRID_STATE=$STATE" >> "$GITHUB_ENV"
+      - name: Freeze all configured ranks and advance native research
+        if: github.event_name != 'pull_request'
+        env:
+          LAB_CACHE_HOURS: '0'
+        run: |
+          set -euo pipefail
+          python -m lab.full_grid --out "$GRID_STATE/evidence/full_grid" --seconds 60 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Persist research evidence only
+        if: always() && github.event_name != 'pull_request' && env.GRID_STATE != ''
+        run: |
+          set -euo pipefail
+          git -C "$GRID_STATE" config user.name 'github-actions[bot]'
+          git -C "$GRID_STATE" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$GRID_STATE" add evidence/full_grid
+          if ! git -C "$GRID_STATE" diff --cached --quiet; then
+            git -C "$GRID_STATE" commit -m 'research(full-grid): append native evidence [skip ci]'
+            git -C "$GRID_STATE" push origin HEAD:refs/heads/research/full-grid-evidence
+          fi
