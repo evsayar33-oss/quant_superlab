@@ -42,3 +42,9 @@ npm run dev                               # terminal: http://localhost:3000, API
 
 `CLAUDE.md` ve `AGENTS.md` geçerlidir: kapı eşikleri gevşetilmez, her fikir yeni hipotez id alır, veri ve araçlar ücretsizdir.
 Eski quant_lab belgesi: [`docs/QUANT_LAB.md`](docs/QUANT_LAB.md). ICT belgesi: [`ict/README.md`](ict/README.md).
+
+## Araştırma Kapsamı ve Kontrol Alanı
+
+- `lab/candidates.py`: 1.500 sabit rastgele seçim kaldırıldı; konfigüre edilen ilk aşama gridinin tüm hücreleri listelenir. Staged hard qualification ve nested OOS değişmedi.
+- `lab/screen.py`: `short_history_research`, `stage2.research_trials`, `stage2.planned_trials`. Kısa geçmişli varlıkların ayrı betimsel taraması ve tek başına yeterli olmayan kuralların filtre/çıkış/çift doğrulama testleri. Merkez parametreli çift taraması tam çok boyutlu yüksek dereceli kataloğun yerine geçmez.
+- `validation.GATE`, zaman makinesi, nested OOS, PBO/DSR, maliyet, PAPER/LIVE ve ACCEPT kuralları değişmedi.
