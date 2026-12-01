@@ -59,6 +59,40 @@ class H089Tests(unittest.TestCase):
         init={"seen":T0,"positions":{"YM=F":1}}
         self.assertEqual(compute_one("H065",init,None,{},T1)["status"],"MISSING_PRICE")
 
+    def test_collect_marks_held_asset_removed_from_latest_target(self):
+        from evidence import append_chain
+        with tempfile.TemporaryDirectory() as d:
+            watch=Path(d)/"watch.csv"; ledger=Path(d)/"prior.jsonl"
+            with watch.open("w",newline="") as out:
+                w=csv.DictWriter(out,fieldnames=["idea","first_observed_utc","positions","latest_closed_bar","record_type"])
+                w.writeheader()
+                for seen,pos,day in [(T0,{"YM=F":1},"2026-11-13"),
+                    (T1,{"YM=F":1,"ES=F":1},"2026-11-16"),
+                    (T2,{"YM=F":1},"2026-11-17")]:
+                    w.writerow(dict(idea="H065",first_observed_utc=seen.isoformat(),
+                        positions=json.dumps(pos),latest_closed_bar=day,record_type="FIRST_SEEN_SNAPSHOT_NOT_FORWARD_PNL"))
+            old=compute_one("H065",{"seen":T0,"positions":{"YM=F":1,"ES=F":1},"closed_bar":"2026-11-13"},
+                None,{"YM=F":mark(100,"2026-11-16",T1),"ES=F":mark(100,"2026-11-16",T1)},T1)
+            append_chain({"ideas":{"H065":old}},ledger)
+            before=ledger.read_bytes();requested=[]
+            now=T2+timedelta(days=1)
+            def fetch(symbol,t):
+                requested.append(symbol)
+                return mark(110,"2026-11-18",t)
+            result=collect(now=now,watch=watch,out=ledger,price_fetch=fetch)
+            self.assertEqual(requested,["ES=F","YM=F"])
+            self.assertEqual(result["ideas"]["H065"]["status"],"MARK_TO_MARKET")
+            self.assertAlmostEqual(result["ideas"]["H065"]["gross_return"],.2)
+            self.assertEqual(result["ideas"]["H065"]["positions"],{"YM=F":1.})
+            self.assertEqual(ledger.read_bytes(),before)
+            def missing(symbol,t):
+                if symbol=="ES=F":raise ValueError("provider unavailable")
+                return mark(110,"2026-11-18",t)
+            bad=collect(now=now,watch=watch,out=ledger,price_fetch=missing)
+            self.assertEqual(bad["ideas"]["H065"]["status"],"MISSING_PRICE")
+            self.assertEqual(bad["ideas"]["H065"]["missing"],["ES=F"])
+            self.assertEqual(ledger.read_bytes(),before)
+
     def test_invalid_weights_and_earliest_snapshot(self):
         with tempfile.TemporaryDirectory() as d:
             f=Path(d)/"obs.csv"

@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - research/h089-forward-cost-independent-audit-20261114
+      - fix/production-research-blockers-**
     paths:
       - 'research/h089/**'
       - '.github/workflows/h089.yml'
@@ -47,7 +48,7 @@ jobs:
           probe="$RUNNER_TEMP/repo-resource-$GITHUB_RUN_ID-$GITHUB_JOB/probe.py"
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
   real_source_smoke:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/research/h089-forward-cost-independent-audit-20261114'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 15

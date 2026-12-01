@@ -194,7 +194,10 @@ def collect(now=None,watch=WATCH,out=OUT,price_fetch=get_latest_closed):
     latest=latest_decisions(watch,now)
     history=read_chain(out)
     prev=latest_per_idea(history)
-    symbols=sorted({s for r in list(first.values())+list(latest.values()) for s in r["positions"]})
+    # A previous successfully marked position remains held until its next
+    # prospective mark. A newer decision does not remove that obligation.
+    symbols=sorted({s for r in list(first.values())+list(latest.values())+list(prev.values())
+                    for s in r["positions"]})
     # A zero-position strategy requires no price mark; no fabricated return.
     prices={};errors={}
     for symbol in symbols:

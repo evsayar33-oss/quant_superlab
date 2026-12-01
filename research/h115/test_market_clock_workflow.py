@@ -32,6 +32,16 @@ class H115ClockTests(unittest.TestCase):
                             for hour in scheduled_hours()]
                 self.assertGreaterEqual(sum(10 <= x.hour < 16 for x in attempts), 3)
 
+    def test_trusted_main_event_tick_during_existing_window(self):
+        text=WORKFLOW.read_text()
+        self.assertIn("workflow_run:",text)
+        self.assertIn("Paper watch H063-H065",text)
+        self.assertIn("github.event.workflow_run.head_repository.full_name == github.repository",text)
+        self.assertIn("github.event.workflow_run.head_branch == 'main'",text)
+        self.assertIn("local.weekday()<5 and 10<=local.hour<16",text)
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.mode || 'tick'",text)
+        self.assertIn("github.ref == 'refs/heads/main'",text)
+
     def test_frozen_forward_file_not_part_of_new_schedule(self):
         # Changing forward.py changes H115's frozen source SHA and would invalidate
         # its existing ledger; this PR deliberately touches workflow + tests only.
