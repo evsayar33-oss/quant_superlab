@@ -13,6 +13,22 @@ on:
   # within-session observations can enter the frozen research ledger.
   schedule:
     - cron: '30 14,16,18,20 * * 1-5'
+  # A completed trusted main workflow can deliver a real same-session tick
+  # even when GitHub's scheduled runs have been delayed until the next day.
+  workflow_run:
+    workflows:
+      - Arena (paper, every 4h)
+      - Paper watch H063-H065
+      - H088 — Prospective independent market evidence
+      - H111 — 30-day forward paper
+      - Exact full grid research (NO TRADING)
+    branches: [main]
+    types: [completed]
+  push:
+    branches: [main, 'fix/production-research-blockers-**']
+    paths:
+      - '.github/workflows/h115.yml'
+      - 'research/h115/test_*.py'
   pull_request:
     paths:
       - 'research/h115/**'
@@ -23,7 +39,33 @@ concurrency:
   group: h115-paper-global
   cancel-in-progress: false
 jobs:
+  eligible:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.clock.outputs.run }}
+    steps:
+      - id: clock
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          local=datetime.now(ZoneInfo("America/New_York"))
+          # Only added event-triggered opportunities are skipped outside the
+          # engine's unchanged window. Scheduled runs retain stall diagnostics.
+          allowed=os.environ["EVENT"]!="workflow_run" or (local.weekday()<5 and 10<=local.hour<16)
+          print("H115_OPPORTUNITY", local.isoformat(), allowed)
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:out.write(f"run={str(allowed).lower()}\n")
+          PY
   regression:
+    needs: eligible
+    if: needs.eligible.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -45,7 +87,7 @@ jobs:
           probe="$RUNNER_TEMP/repo-resource-$GITHUB_RUN_ID-$GITHUB_JOB/probe.py"
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
   paper:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: regression
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -69,7 +111,7 @@ jobs:
           fi
       - name: Prospective observation (strictly no orders)
         env:
-          MODE: ${{ github.event_name == 'schedule' && 'tick' || inputs.mode }}
+          MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'tick' }}
         run: python -m research.h115.forward --mode "$MODE" --state results/h115/state.json --out results/h115/report
       - name: Persist only dedicated paper branch; preserve existing history
         run: |
