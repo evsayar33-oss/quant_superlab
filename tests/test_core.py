@@ -288,7 +288,10 @@ def test_confirmation_combo():
     assert c5.entry_long.sum().sum() >= c0.entry_long.sum().sum()
     from lab import candidates as CD
     cand = CD.from_spec({"rule": "rsi_reversal", "confirm": "macd_cross"})
-    assert cand.name == "rsi_reversal+macd_cross" and len(cand.variants()) <= 1500
+    assert cand.name == "rsi_reversal+macd_cross"
+    expected=len(rules.grid_points(cand.rule.grid))*len(cand.filters)*len(cand.confirm_points)*len(cand.confirm_within)
+    assert len(cand.variants()) == expected
+    assert len({v.key for v in cand.variants()}) == expected
 
 
 def test_overlays_are_causal_and_derisk():
