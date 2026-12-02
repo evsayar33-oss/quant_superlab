@@ -41,11 +41,8 @@ jobs:
         env:
           WANT: ${{ github.event.inputs.hypothesis }}
         run: |
-          if [ -n "$WANT" ]; then
-            python -c "import json,os; print('ids='+json.dumps([x.strip() for x in os.environ['WANT'].split(',') if x.strip()]))" >> "$GITHUB_OUTPUT"
-          else
-            echo "ids=$(python run.py --ids)" >> "$GITHUB_OUTPUT"
-          fi
+          ids=$(python run.py --ids --hypothesis "$WANT")
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
       - name: Download all data once (avoids Yahoo rate limits in parallel jobs)
         env:
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
