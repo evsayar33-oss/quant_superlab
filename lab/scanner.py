@@ -50,6 +50,10 @@ def _families(R, TO, fam_of, sr_d, K, trial_srs, ppy, costs, errors):
             "wf_oos_2x_cost_sharpe": round(metrics.sharpe(oos - oos_to * costs.per_turnover), 3) if ok else None,
             "family_pbo": round(v, 3) if (v := metrics.pbo(R[cols].iloc[int(ppy):])) is not None else None,
         })
+    if not rows:
+        return pd.DataFrame(columns=["family", "variants", "best_variant", "best_full_sharpe",
+                                     "best_full_dsr", "wf_oos_sharpe", "wf_oos_cagr", "wf_oos_maxdd",
+                                     "wf_oos_2x_cost_sharpe", "family_pbo"])
     return pd.DataFrame(rows).sort_values("wf_oos_sharpe", ascending=False, na_position="last")
 
 
@@ -78,13 +82,17 @@ def scan(p: Panel, costs: Costs, families: str = "all", filters=("none",), side:
 
     def run(cand, vs):
         runs, err = CD.run_all(cand, p, vs, costs)
+        # A rule and a weight strategy can share a registry name (turn_of_month).
+        # Keep their results and parameter grids distinct in the discovery scan.
+        family = (f"strategy:{cand.name}" if isinstance(cand, CD.StrategyCandidate)
+                  and cand.name in rules.RULES else cand.name)
         for v in vs:
             if v.key in runs:
-                fam_of[v.key], par_of[v.key] = cand.name, v.params
+                fam_of[v.key], par_of[v.key] = family, v.params
         all_runs.update(runs)
         if err:
-            errors[cand.name] = str(list(err.values())[0])[:200]
-        print(f"[scan] {cand.name:32s} {len(runs):4d} variants ({len(err)} failed)  t={time.time() - t0:.0f}s")
+            errors[family] = str(list(err.values())[0])[:200]
+        print(f"[scan] {family:32s} {len(runs):4d} variants ({len(err)} failed)  t={time.time() - t0:.0f}s")
     for cand in todo:
         run(cand, cand.variants())
 
@@ -169,7 +177,8 @@ def suggest_yaml(res: dict, universe: str, n: int = 5, start_id: int = 900) -> s
             key = "rule"
         else:
             key = "rule" if r.family in rules.RULES else "strategy"
-            head = [f"  {key}: {r.family}"]
+            family = r.family.removeprefix("strategy:")
+            head = [f"  {key}: {family}"]
         out += [f"- id: S{start_id + i}", *head, f"  universe: {universe}",
                 "  for_system: TODO", "  status: active",
                 *(['  filters: [none, trend_sma200, regime_bench200]', '  side: long'] if key == "rule" else []),

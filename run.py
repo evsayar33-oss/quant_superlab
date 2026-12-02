@@ -49,6 +49,40 @@ def universe(name: str) -> dict:
     return u[name]
 
 
+# These hypotheses have distinct data, simulation and evidence contracts.
+# The generic weight/rule validator cannot substitute a spot panel for them.
+DEDICATED_VALIDATION = {
+    "H055": "xsec.yml", "H056": "xsec.yml", "H058": "xsec.yml",
+    "H057": "core.yml", "H060": "h060.yml", "H061": "cppi.yml",
+    "H062": "mega.yml",
+}
+
+
+def generic_validation_specs(hyps, wanted=""):
+    """Route registered active studies without silently dropping unknown specs."""
+    ids = {x.strip() for x in (wanted or "").split(",") if x.strip()}
+    if ids:
+        unknown = ids - {h["id"] for h in hyps}
+        if unknown:
+            raise ValueError(f"Unknown hypotheses: {sorted(unknown)}")
+    selected = []
+    universes = load_yaml("config/universes.yaml")
+    for h in hyps:
+        hid = h["id"]
+        if (ids and hid not in ids) or (not ids and h.get("status") != "active"):
+            continue
+        if hid in DEDICATED_VALIDATION:
+            message = f"{hid}: dedicated research workflow {DEDICATED_VALIDATION[hid]} (not generic ACCEPT)"
+            if ids:
+                raise ValueError(message)
+            print(message, file=sys.stderr)
+            continue
+        if h["universe"] not in universes or (h.get("rule") not in rules.RULES if h.get("rule") else h.get("strategy") not in REGISTRY):
+            raise ValueError(f"{hid}: unrecognized generic validation contract")
+        selected.append(h)
+    return selected
+
+
 def get_panel(spec: dict, synthetic: bool) -> tuple[Panel, Costs]:
     if synthetic:
         return Panel.from_close(data.synthetic_prices(15, 2600, seed=11)), Costs()
@@ -523,7 +557,7 @@ def main() -> None:
     if a.screen or a.arena or a.protect or a.timemachine:
         return do_arena(a, hyps)
     if a.ids:
-        print(json.dumps([h["id"] for h in hyps if h.get("status") == "active"]))
+        print(json.dumps([h["id"] for h in generic_validation_specs(hyps, a.hypothesis)]))
         return
     if a.calibrate:
         from lab import calibration
@@ -544,8 +578,8 @@ def main() -> None:
         return
     if a.prefetch:
         want = [(a.universe, a.timeframe, a.start)] if a.universe else sorted(
-            {(h["universe"], h.get("timeframe", "1d"), h.get("start", "2012-01-01")) for h in hyps
-             if h.get("status") == "active" and (not a.hypothesis or h["id"] in a.hypothesis.split(","))})
+            {(h["universe"], h.get("timeframe", "1d"), h.get("start", "2012-01-01"))
+             for h in generic_validation_specs(hyps, a.hypothesis)})
         for uni, tf, st in want:
             try:
                 p = data.load_panel(universe(uni), st, uni, timeframe=tf)
@@ -604,14 +638,10 @@ def main() -> None:
         hid = "SYN" if a.synthetic else f"ADHOC_{date.today():%Y%m%d}"
         results[hid] = run_one(hid, spec, write_registry=False, synthetic=a.synthetic)
     else:
-        todo = [h for h in hyps if h.get("status") == "active"]
-        if a.hypothesis:
-            todo = [h for h in hyps if h["id"] == a.hypothesis]
-            if not todo:
-                sys.exit(f"Unknown hypothesis {a.hypothesis}")
-        elif not a.all:
+        if not a.hypothesis and not a.all:
             ap.print_help()
             return
+        todo = generic_validation_specs(hyps, a.hypothesis)
         for h in todo:
             try:
                 results[h["id"]] = run_one(h["id"], h, write_registry=True)
