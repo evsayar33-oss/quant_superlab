@@ -1,14 +1,15 @@
 {
   "verdict": "REJECT",
-  "previous_verdict": null,
+  "previous_verdict": "REJECT",
   "reasons": [
-    "DSR 0.01 < 0.9 (luck not excluded after 38 trials)",
-    "OOS Sharpe (USD, excess of US T-bill) -1.478 < 0.5",
-    "OOS MaxDD -0.9432 worse than -0.45 (local or USD)",
-    "bootstrap P(SR>0) 0.598 < 0.85",
+    "DSR 0.016 < 0.9 (luck not excluded after 24 trials)",
+    "OOS Sharpe (USD, excess of US T-bill) -1.52 < 0.5",
+    "OOS MaxDD -0.948 worse than -0.45 (local or USD)",
+    "bootstrap P(SR>0) 0.258 < 0.85",
+    "only 27% of OOS years positive",
     "with 2x costs it does not beat the equal-weight benchmark",
-    "PBO 0.737 > 0.5 (variant selection is overfit)",
-    "Reality Check p 0.99 > 0.1 (best variant may be data-mined)"
+    "PBO missing or > 0.5 for multiple trials",
+    "Reality Check p missing or > 0.1"
   ],
   "strategy": "pairs_zscore",
   "kind": "strategy",
@@ -32,120 +33,117 @@
   },
   "targets": {},
   "targets_observe_only": {
-    "TSKB.IS": 0.3,
-    "AKBNK.IS": 0.1,
-    "ISCTR.IS": -0.05,
-    "ALBRK.IS": -0.05,
-    "GARAN.IS": -0.1,
-    "VAKBN.IS": -0.1,
-    "YKBNK.IS": -0.1
+    "AKBNK.IS": 0.2,
+    "TSKB.IS": 0.05,
+    "GARAN.IS": -0.25
   },
-  "gate_sharpe": -1.478,
-  "pbo": 0.737,
-  "reality_check_p": 0.99,
-  "dsr": 0.01,
-  "n_trials": 38,
+  "gate_sharpe": -1.52,
+  "pbo": 0.704,
+  "reality_check_p": 0.992,
+  "dsr": 0.016,
+  "n_trials": 24,
   "oos": {
-    "start": "2015-12-16 00:00:00",
-    "end": "2026-10-16 00:00:00",
-    "years": 10.76,
-    "cagr": 0.0014,
-    "vol": 0.0339,
-    "sharpe": 0.059,
-    "sharpe_excess_rf": -0.592,
-    "sortino": -0.843,
-    "max_dd": -0.141,
-    "max_dd_bars": 2523,
-    "calmar": 0.01,
-    "ulcer": 0.0713,
-    "var95": -0.003,
-    "cvar95": -0.0055,
-    "omega": 1.017,
-    "tail_ratio": 0.895,
-    "skew": 0.714,
-    "kurtosis": 21.292,
-    "hit_rate": 0.239,
-    "psr": 0.576,
+    "start": "2015-12-15 00:00:00",
+    "end": "2026-12-02 00:00:00",
+    "years": 10.89,
+    "cagr": -0.006,
+    "vol": 0.0342,
+    "sharpe": -0.159,
+    "sharpe_excess_rf": -0.809,
+    "sortino": -1.114,
+    "max_dd": -0.1747,
+    "max_dd_bars": 2555,
+    "calmar": -0.034,
+    "ulcer": 0.0948,
+    "var95": -0.0032,
+    "cvar95": -0.0057,
+    "omega": 0.956,
+    "tail_ratio": 0.874,
+    "skew": 0.218,
+    "kurtosis": 16.838,
+    "hit_rate": 0.234,
+    "psr": 0.301,
     "time_in_market": null,
-    "turnover_ann": 5.31,
-    "bench_cagr": 0.2953,
-    "bench_sharpe": 0.917,
-    "info_ratio": -0.902,
-    "beta": -0.006,
-    "up_capture": -0.01,
-    "down_capture": -0.013
+    "turnover_ann": 5.95,
+    "bench_cagr": 0.2847,
+    "bench_sharpe": 0.893,
+    "info_ratio": -0.899,
+    "beta": -0.007,
+    "up_capture": -0.013,
+    "down_capture": -0.012
   },
   "trade_stats": null,
   "regimes": {
     "bull": {
-      "sharpe": -0.19,
-      "ann_ret": -0.0054,
-      "bars": 1825
+      "sharpe": -0.32,
+      "ann_ret": -0.0094,
+      "bars": 1828
     },
     "bear": {
-      "sharpe": 0.38,
-      "ann_ret": 0.0164,
-      "bars": 929
+      "sharpe": 0.05,
+      "ann_ret": 0.0022,
+      "bars": 959
     },
     "calm": {
-      "sharpe": -0.5,
-      "ann_ret": -0.0156,
-      "bars": 1450
+      "sharpe": -0.53,
+      "ann_ret": -0.0173,
+      "bars": 1473
     },
     "stressed": {
-      "sharpe": 0.59,
-      "ann_ret": 0.0215,
-      "bars": 1304
+      "sharpe": 0.22,
+      "ann_ret": 0.0079,
+      "bars": 1314
     },
     "vix_lt_20": {
-      "sharpe": -0.02,
-      "ann_ret": -0.0009,
-      "bars": 1930
+      "sharpe": -0.15,
+      "ann_ret": -0.0056,
+      "bars": 1947
     },
     "vix_20_30": {
-      "sharpe": 0.28,
-      "ann_ret": 0.0086,
-      "bars": 671
+      "sharpe": -0.31,
+      "ann_ret": -0.0084,
+      "bars": 686
     },
     "vix_ge_30": {
-      "sharpe": 0.99,
-      "ann_ret": 0.0091,
-      "bars": 153
+      "sharpe": 1.04,
+      "ann_ret": 0.01,
+      "bars": 154
     },
     "curve_inverted": {
-      "sharpe": -1.36,
-      "ann_ret": -0.0274,
+      "sharpe": -1.27,
+      "ann_ret": -0.0256,
       "bars": 612
     },
     "curve_normal": {
-      "sharpe": 0.28,
-      "ann_ret": 0.0104,
-      "bars": 2142
+      "sharpe": 0.01,
+      "ann_ret": 0.0003,
+      "bars": 2175
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": 0.04,
-      "sharpe_delayed_1bar": 0.144,
-      "retained": 3.602
+      "sharpe": 0.036,
+      "sharpe_delayed_1bar": 0.132,
+      "retained": 3.716
     },
     "neighbourhood": {
       "neighbours": 5,
-      "best_sharpe": 0.039,
-      "neighbour_median": 0.078,
+      "best_sharpe": 0.035,
+      "neighbour_median": 0.041,
       "share_positive": 0.6,
-      "stability": 1.983
+      "stability": 1.159
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 0.045,
-      "sharpe_median": 0.123
+      "sharpe_min": 0.099,
+      "sharpe_median": 0.131
     }
   },
-  "recommended_overlay": "equity_ma_128",
+  "protection_rules_passed": [],
+  "recommended_overlay": "equity_ma_127",
   "kelly_fraction": null,
   "oos_csv": "results/H025_pairs_zscore_bist_banks_1d_oos.csv",
-  "validated_at": "2026-10-17T08:59:06+00:00",
+  "validated_at": "2026-12-02T10:18:03+00:00",
   "accepted_at": null,
-  "data_end": "2026-10-16 00:00:00"
+  "data_end": "2026-12-02 00:00:00"
 }

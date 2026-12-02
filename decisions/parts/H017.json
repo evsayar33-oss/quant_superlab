@@ -1,11 +1,12 @@
 {
   "verdict": "REJECT",
-  "previous_verdict": null,
+  "previous_verdict": "REJECT",
   "reasons": [
-    "OOS Sharpe (USD, excess of US T-bill) -0.696 < 0.5",
-    "OOS MaxDD -0.8252 worse than -0.45 (local or USD)",
+    "OOS Sharpe (USD, excess of US T-bill) -0.364 < 0.5",
+    "OOS MaxDD -0.7585 worse than -0.45 (local or USD)",
     "with 2x costs it does not beat the equal-weight benchmark",
-    "Reality Check p 0.996 > 0.1 (best variant may be data-mined)"
+    "PBO missing or > 0.5 for multiple trials",
+    "Reality Check p missing or > 0.1"
   ],
   "strategy": "volume_breakout",
   "kind": "rule",
@@ -25,14 +26,13 @@
     "side": "long",
     "status": "active"
   },
-  "variant": "volume_breakout|n=20,rv=2.0|f=trend_sma200|x=trail_atr=3.0,use_signal_exit=False|size=atr_risk0.02|overlay=vt10",
+  "variant": "volume_breakout|n=50,rv=2.0|f=trend_sma200|x=signal_only|size=atr_risk0.01",
   "params": {
-    "n": 20,
+    "n": 50,
     "rv": 2.0,
     "_filter": "trend_sma200",
-    "_exit": 40,
-    "_size": 3,
-    "_overlay": "vt10"
+    "_exit": 0,
+    "_size": 2
   },
   "targets": {},
   "targets_observe_only": {
@@ -44,9 +44,7 @@
       "ASELS.IS",
       "BIMAS.IS",
       "EKGYO.IS",
-      "ENKAI.IS",
       "EREGL.IS",
-      "FROTO.IS",
       "GUBRF.IS",
       "HEKTS.IS",
       "ISCTR.IS",
@@ -57,162 +55,184 @@
       "SASA.IS",
       "SISE.IS",
       "TCELL.IS",
-      "THYAO.IS",
-      "TOASO.IS",
       "TUPRS.IS",
       "YKBNK.IS",
       "TTKOM.IS",
-      "TAVHL.IS",
       "OYAKC.IS",
-      "MGROS.IS",
-      "PGSUS.IS"
+      "MGROS.IS"
     ],
     "entry_short_next_open": []
   },
-  "gate_sharpe": -0.696,
-  "pbo": 0.45,
-  "reality_check_p": 0.996,
-  "dsr": 0.999,
-  "n_trials": 165,
+  "gate_sharpe": -0.364,
+  "pbo": 0.613,
+  "reality_check_p": 1.0,
+  "dsr": 0.998,
+  "n_trials": 57,
   "oos": {
     "start": "2015-12-16 00:00:00",
-    "end": "2026-10-16 00:00:00",
-    "years": 10.76,
-    "cagr": 0.1348,
-    "vol": 0.0941,
-    "sharpe": 1.391,
-    "sharpe_excess_rf": 1.156,
-    "sortino": 1.731,
-    "max_dd": -0.1153,
-    "max_dd_bars": 702,
-    "calmar": 1.169,
-    "ulcer": 0.039,
-    "var95": -0.0077,
-    "cvar95": -0.014,
-    "omega": 1.382,
-    "tail_ratio": 1.363,
-    "skew": -0.28,
-    "kurtosis": 12.516,
-    "hit_rate": 0.413,
+    "end": "2026-12-02 00:00:00",
+    "years": 10.89,
+    "cagr": 0.1893,
+    "vol": 0.1578,
+    "sharpe": 1.179,
+    "sharpe_excess_rf": 1.037,
+    "sortino": 1.471,
+    "max_dd": -0.2352,
+    "max_dd_bars": 663,
+    "calmar": 0.805,
+    "ulcer": 0.1109,
+    "var95": -0.0121,
+    "cvar95": -0.024,
+    "omega": 1.325,
+    "tail_ratio": 1.32,
+    "skew": -1.068,
+    "kurtosis": 15.936,
+    "hit_rate": 0.432,
     "psr": 1.0,
     "time_in_market": null,
-    "turnover_ann": 7.92,
-    "bench_cagr": 0.4437,
-    "bench_sharpe": 1.523,
-    "info_ratio": -1.17,
-    "beta": 0.178,
-    "up_capture": 0.226,
-    "down_capture": 0.195
+    "turnover_ann": 8.24,
+    "bench_cagr": 0.4302,
+    "bench_sharpe": 1.484,
+    "info_ratio": -0.949,
+    "beta": 0.338,
+    "up_capture": 0.363,
+    "down_capture": 0.33
   },
   "trade_stats": {
-    "n_trades": 353,
-    "trades_per_year": 32.8,
-    "win_rate": 0.535,
-    "avg_trade": 0.0649,
-    "median_trade": 0.0128,
-    "avg_win": 0.1689,
-    "avg_loss": -0.055,
-    "profit_factor": 3.537,
-    "payoff": 3.069,
+    "n_trades": 395,
+    "trades_per_year": 36.3,
+    "win_rate": 0.466,
+    "avg_trade": 0.0272,
+    "median_trade": -0.0128,
+    "avg_win": 0.1426,
+    "avg_loss": -0.0734,
+    "profit_factor": 1.694,
+    "payoff": 1.943,
     "expectancy_r": null,
     "sqn": null,
-    "kelly_fraction": 0.384,
-    "max_consec_losses": 11,
-    "avg_bars": 20.0,
-    "avg_bars_win": 29.8,
-    "avg_bars_loss": 8.7,
-    "avg_mfe": 0.1845,
-    "avg_mae": -0.0348,
-    "edge_ratio": 5.305,
+    "kelly_fraction": 0.191,
+    "max_consec_losses": 14,
+    "avg_bars": 21.0,
+    "avg_bars_win": 30.5,
+    "avg_bars_loss": 12.7,
+    "avg_mfe": 0.174,
+    "avg_mae": -0.0621,
+    "edge_ratio": 2.801,
     "exit_reasons": {
-      "stop": 353
+      "signal": 395
     },
     "long_short": {
       "1": {
-        "count": 353,
-        "mean": 0.0649
+        "count": 395,
+        "mean": 0.0272
       }
     }
   },
   "regimes": {
     "bull": {
-      "sharpe": 1.94,
-      "ann_ret": 0.1954,
+      "sharpe": 1.66,
+      "ann_ret": 0.2842,
       "bars": 2075
     },
     "bear": {
-      "sharpe": -0.96,
-      "ann_ret": -0.0661,
-      "bars": 680
+      "sharpe": -0.94,
+      "ann_ret": -0.1001,
+      "bars": 712
     },
     "calm": {
-      "sharpe": 2.03,
-      "ann_ret": 0.2106,
+      "sharpe": 2.26,
+      "ann_ret": 0.3329,
       "bars": 1450
     },
     "stressed": {
-      "sharpe": 0.52,
-      "ann_ret": 0.0423,
-      "bars": 1305
+      "sharpe": 0.16,
+      "ann_ret": 0.0267,
+      "bars": 1337
     },
     "vix_lt_20": {
-      "sharpe": 1.17,
-      "ann_ret": 0.1141,
-      "bars": 1931
+      "sharpe": 1.02,
+      "ann_ret": 0.146,
+      "bars": 1948
     },
     "vix_20_30": {
-      "sharpe": 2.18,
-      "ann_ret": 0.2007,
-      "bars": 671
+      "sharpe": 1.6,
+      "ann_ret": 0.3176,
+      "bars": 685
     },
     "vix_ge_30": {
-      "sharpe": 0.73,
-      "ann_ret": 0.0365,
-      "bars": 153
+      "sharpe": 0.91,
+      "ann_ret": 0.1061,
+      "bars": 154
     },
     "curve_inverted": {
-      "sharpe": 0.71,
-      "ann_ret": 0.0679,
+      "sharpe": 0.63,
+      "ann_ret": 0.121,
       "bars": 613
     },
     "curve_normal": {
-      "sharpe": 1.59,
-      "ann_ret": 0.1489,
-      "bars": 2142
+      "sharpe": 1.39,
+      "ann_ret": 0.2043,
+      "bars": 2174
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": 1.357,
-      "sharpe_delayed_1bar": 1.311,
-      "retained": 0.966
+      "sharpe": 1.153,
+      "sharpe_delayed_1bar": 1.139,
+      "retained": 0.987
     },
     "neighbourhood": {
-      "neighbours": 0
+      "neighbours": 3,
+      "best_sharpe": 1.122,
+      "neighbour_median": 1.1,
+      "share_positive": 1.0,
+      "stability": 0.981
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 1.275,
-      "sharpe_median": 1.352
+      "sharpe_min": 1.13,
+      "sharpe_median": 1.181
     },
     "random_entry": {
-      "actual_ret_per_exposure_ann": 0.4883,
-      "random_median_ann": 0.3438,
-      "random_p95_ann": 0.4001,
-      "trades_actual": 403,
-      "p_value": 0.04
+      "actual_ret_per_exposure_ann": 0.4301,
+      "random_median_ann": 0.3775,
+      "random_p95_ann": 0.4735,
+      "trades_actual": 255,
+      "p_value": 0.24
     },
     "mc_trade_shuffle": {
-      "maxdd_median": -0.1247,
-      "maxdd_p95": -0.181,
-      "final_p05": 52.9625,
-      "final_median": 52.9625
+      "maxdd_median": -0.1163,
+      "maxdd_p95": -0.1735,
+      "final_p05": 25.6471,
+      "final_median": 25.6471,
+      "terminal_wealth_order_invariant": true,
+      "terminal_profit_interval_is_not_a_forecast": true,
+      "method": "TRADE_ORDER_PERMUTATION_DRAWDOWN_ONLY",
+      "return_uncertainty_method": "USE_OOS_CIRCULAR_BLOCK_BOOTSTRAP_INSTEAD"
+    },
+    "regime_block_path_stress": {
+      "method": "STATIONARY_CIRCULAR_BLOCK_WITH_COST_AND_LATENCY_STRESS",
+      "simulated_paths": 1000,
+      "mean_block": 10,
+      "extra_cost_bps": [
+        0.0,
+        5.0,
+        15.0
+      ],
+      "positive_bar_skip_probability": 0.02,
+      "terminal_p05": 0.7582,
+      "terminal_median": 4.1824,
+      "maxdd_p05": -0.4726,
+      "probability_drawdown_below_50pct": 0.032,
+      "diagnostic_only": true,
+      "not_broker_fills_or_future_forecast": true
     }
   },
-  "recommended_overlay": "vol_target_0.1",
-  "kelly_fraction": 0.384,
+  "protection_rules_passed": [],
+  "recommended_overlay": "equity_ma_42",
+  "kelly_fraction": 0.191,
   "oos_csv": "results/H017_volume_breakout_bist30_1d_oos.csv",
-  "validated_at": "2026-10-17T08:57:01+00:00",
+  "validated_at": "2026-12-02T10:16:17+00:00",
   "accepted_at": null,
-  "data_end": "2026-10-16 00:00:00"
+  "data_end": "2026-12-02 00:00:00"
 }

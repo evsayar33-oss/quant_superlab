@@ -1,11 +1,11 @@
 {
   "verdict": "WATCH",
-  "previous_verdict": null,
+  "previous_verdict": "WATCH",
   "reasons": [
-    "OOS Sharpe (excess of T-bill) 0.393 < 0.5",
+    "OOS Sharpe (excess of T-bill) 0.362 < 0.5",
     "with 2x costs it does not beat the equal-weight benchmark",
-    "PBO 0.833 > 0.5 (variant selection is overfit)",
-    "Reality Check p 0.996 > 0.1 (best variant may be data-mined)"
+    "PBO missing or > 0.5 for multiple trials",
+    "Reality Check p missing or > 0.1"
   ],
   "strategy": "ts_momentum",
   "kind": "strategy",
@@ -20,128 +20,130 @@
     "start": "2010-01-01",
     "status": "active"
   },
-  "variant": "ts_momentum|lookback=252,vol_target=0.1",
+  "variant": "ts_momentum|lookback=252,vol_target=0.15",
   "params": {
     "lookback": 252,
-    "vol_target": 0.1
+    "vol_target": 0.15
   },
   "targets": {},
   "targets_observe_only": {
-    "XLF": 0.0737,
-    "XLRE": 0.0714,
-    "XLI": 0.0609,
-    "XLP": 0.0602,
-    "XLB": 0.0556,
-    "XLV": 0.0532,
-    "XLE": 0.0421,
-    "XLK": 0.0351
+    "XLRE": 0.0844,
+    "XLF": 0.0771,
+    "XLP": 0.076,
+    "XLB": 0.0712,
+    "XLV": 0.0705,
+    "XLI": 0.0647,
+    "XLY": 0.0596,
+    "XLE": 0.0552,
+    "XLK": 0.0347
   },
-  "gate_sharpe": 0.393,
-  "pbo": 0.833,
-  "reality_check_p": 0.996,
-  "dsr": 0.947,
-  "n_trials": 20,
+  "gate_sharpe": 0.362,
+  "pbo": 0.747,
+  "reality_check_p": 0.998,
+  "dsr": 0.98,
+  "n_trials": 6,
   "oos": {
     "start": "2014-01-13 00:00:00",
-    "end": "2026-10-16 00:00:00",
-    "years": 12.76,
-    "cagr": 0.0472,
-    "vol": 0.0767,
-    "sharpe": 0.639,
-    "sharpe_excess_rf": 0.393,
-    "sortino": 0.529,
-    "max_dd": -0.1223,
-    "max_dd_bars": 683,
-    "calmar": 0.386,
-    "ulcer": 0.0488,
+    "end": "2026-12-01 00:00:00",
+    "years": 12.88,
+    "cagr": 0.0463,
+    "vol": 0.0818,
+    "sharpe": 0.595,
+    "sharpe_excess_rf": 0.362,
+    "sortino": 0.477,
+    "max_dd": -0.1556,
+    "max_dd_bars": 949,
+    "calmar": 0.298,
+    "ulcer": 0.0567,
     "var95": -0.0077,
-    "cvar95": -0.0125,
-    "omega": 1.132,
-    "tail_ratio": 0.972,
-    "skew": -0.887,
-    "kurtosis": 6.6,
-    "hit_rate": 0.483,
-    "psr": 0.987,
+    "cvar95": -0.013,
+    "omega": 1.122,
+    "tail_ratio": 0.961,
+    "skew": -1.348,
+    "kurtosis": 15.417,
+    "hit_rate": 0.543,
+    "psr": 0.981,
     "time_in_market": null,
-    "turnover_ann": 5.09,
-    "bench_cagr": 0.1162,
-    "bench_sharpe": 0.764,
-    "info_ratio": -0.584,
-    "beta": 0.305,
-    "up_capture": 0.461,
-    "down_capture": 0.471
+    "turnover_ann": 2.53,
+    "bench_cagr": 0.1159,
+    "bench_sharpe": 0.762,
+    "info_ratio": -0.635,
+    "beta": 0.367,
+    "up_capture": 0.49,
+    "down_capture": 0.505
   },
   "trade_stats": null,
   "regimes": {
     "bull": {
-      "sharpe": 1.02,
-      "ann_ret": 0.0787,
-      "bars": 2702
+      "sharpe": 1.07,
+      "ann_ret": 0.0838,
+      "bars": 2726
     },
     "bear": {
-      "sharpe": -1.49,
-      "ann_ret": -0.1089,
-      "bars": 508
+      "sharpe": -1.42,
+      "ann_ret": -0.1374,
+      "bars": 515
     },
     "calm": {
-      "sharpe": 0.86,
-      "ann_ret": 0.0579,
-      "bars": 1677
+      "sharpe": 1.11,
+      "ann_ret": 0.0689,
+      "bars": 1689
     },
     "stressed": {
-      "sharpe": 0.46,
-      "ann_ret": 0.0394,
-      "bars": 1533
+      "sharpe": 0.27,
+      "ann_ret": 0.0266,
+      "bars": 1552
     },
     "vix_lt_20": {
-      "sharpe": 2.16,
-      "ann_ret": 0.1483,
-      "bars": 2335
+      "sharpe": 2.44,
+      "ann_ret": 0.165,
+      "bars": 2352
     },
     "vix_20_30": {
-      "sharpe": -1.67,
-      "ann_ret": -0.1431,
-      "bars": 717
+      "sharpe": -1.89,
+      "ann_ret": -0.1713,
+      "bars": 730
     },
     "vix_ge_30": {
-      "sharpe": -4.62,
-      "ann_ret": -0.5454,
-      "bars": 158
+      "sharpe": -3.98,
+      "ann_ret": -0.6627,
+      "bars": 159
     },
     "curve_inverted": {
-      "sharpe": 0.29,
-      "ann_ret": 0.0227,
+      "sharpe": -0.06,
+      "ann_ret": -0.0056,
       "bars": 614
     },
     "curve_normal": {
-      "sharpe": 0.72,
-      "ann_ret": 0.0553,
-      "bars": 2596
+      "sharpe": 0.77,
+      "ann_ret": 0.0613,
+      "bars": 2627
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": 0.719,
-      "sharpe_delayed_1bar": 0.683,
-      "retained": 0.949
+      "sharpe": 0.716,
+      "sharpe_delayed_1bar": 0.68,
+      "retained": 0.95
     },
     "neighbourhood": {
       "neighbours": 3,
-      "best_sharpe": 0.696,
-      "neighbour_median": 0.696,
+      "best_sharpe": 0.693,
+      "neighbour_median": 0.693,
       "share_positive": 1.0,
       "stability": 1.0
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 0.71,
-      "sharpe_median": 0.72
+      "sharpe_min": 0.708,
+      "sharpe_median": 0.715
     }
   },
-  "recommended_overlay": "none",
+  "protection_rules_passed": [],
+  "recommended_overlay": "vol_target_0.15",
   "kelly_fraction": null,
   "oos_csv": "results/H007_ts_momentum_us_sectors_1d_oos.csv",
-  "validated_at": "2026-10-17T08:56:35+00:00",
+  "validated_at": "2026-12-02T10:15:39+00:00",
   "accepted_at": null,
-  "data_end": "2026-10-16 00:00:00"
+  "data_end": "2026-12-01 00:00:00"
 }

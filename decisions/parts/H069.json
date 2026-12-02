@@ -1,15 +1,15 @@
 {
   "verdict": "REJECT",
-  "previous_verdict": null,
+  "previous_verdict": "REJECT",
   "reasons": [
-    "DSR 0.336 < 0.9 (luck not excluded after 16 trials)",
-    "OOS Sharpe (excess of T-bill) -0.088 < 0.5",
-    "OOS MaxDD -0.5325 worse than -0.45 (local or USD)",
-    "bootstrap P(SR>0) 0.499 < 0.85",
-    "only 50% of OOS years positive",
+    "DSR 0.119 < 0.9 (luck not excluded after 21 trials)",
+    "OOS Sharpe (excess of T-bill) -0.404 < 0.5",
+    "OOS MaxDD -0.7481 worse than -0.45 (local or USD)",
+    "bootstrap P(SR>0) 0.305 < 0.85",
+    "only 25% of OOS years positive",
     "with 2x costs it does not beat the equal-weight benchmark",
-    "Reality Check p 0.956 > 0.1 (best variant may be data-mined)",
-    "random entries match it (p=0.44): the edge is in the exits, not the signal"
+    "PBO missing or > 0.5 for multiple trials",
+    "Reality Check p missing or > 0.1"
   ],
   "strategy": "funding_extreme",
   "kind": "rule",
@@ -43,166 +43,193 @@
   "targets": {},
   "targets_observe_only": {
     "positions": {
-      "XRP/USDT": -0.0221,
-      "ADA/USDT": -0.0304,
-      "DOGE/USDT": -0.0989,
-      "AVAX/USDT": -0.0736,
-      "LINK/USDT": -0.0886,
-      "LTC/USDT": -0.0323,
-      "BCH/USDT": -0.0453,
-      "TRX/USDT": 0.1131,
-      "NEAR/USDT": -0.0632,
-      "UNI/USDT": -0.0207,
-      "AAVE/USDT": -0.081,
-      "ETC/USDT": -0.0282,
-      "XLM/USDT": -0.0408,
-      "ALGO/USDT": -0.0287,
-      "MANA/USDT": -0.1092,
-      "ARB/USDT": 0.0458,
-      "SUI/USDT": -0.0781
+      "ADA/USDT": 0.0677,
+      "AVAX/USDT": 0.0657,
+      "LTC/USDT": 0.0707,
+      "ETC/USDT": 0.0834,
+      "XLM/USDT": 0.0804,
+      "CRV/USDT": 0.0492,
+      "OP/USDT": 0.0443,
+      "ARB/USDT": 0.0491,
+      "SUI/USDT": 0.0629
     },
     "entry_long_next_open": [],
-    "exit_long_next_open": [],
+    "exit_long_next_open": [
+      "BTC/USDT",
+      "ETH/USDT",
+      "SOL/USDT",
+      "XRP/USDT",
+      "UNI/USDT",
+      "AAVE/USDT",
+      "ALGO/USDT",
+      "SAND/USDT",
+      "AXS/USDT",
+      "SNX/USDT",
+      "IMX/USDT",
+      "INJ/USDT",
+      "MINA/USDT"
+    ],
     "entry_short_next_open": []
   },
-  "gate_sharpe": -0.088,
-  "pbo": 0.461,
-  "reality_check_p": 0.956,
-  "dsr": 0.336,
-  "n_trials": 16,
+  "gate_sharpe": -0.404,
+  "pbo": 0.611,
+  "reality_check_p": 0.924,
+  "dsr": 0.119,
+  "n_trials": 21,
   "oos": {
     "start": "2023-10-12 00:00:00",
-    "end": "2026-10-20 00:00:00",
-    "years": 3.02,
-    "cagr": -0.0932,
-    "vol": 0.45,
-    "sharpe": 0.007,
-    "sharpe_excess_rf": -0.088,
-    "sortino": -0.128,
-    "max_dd": -0.5325,
-    "max_dd_bars": 560,
-    "calmar": -0.175,
-    "ulcer": 0.3395,
-    "var95": -0.0349,
-    "cvar95": -0.0539,
-    "omega": 1.001,
-    "tail_ratio": 1.032,
-    "skew": 0.387,
-    "kurtosis": 9.006,
-    "hit_rate": 0.452,
-    "psr": 0.505,
+    "end": "2026-12-01 00:00:00",
+    "years": 3.14,
+    "cagr": -0.2297,
+    "vol": 0.474,
+    "sharpe": -0.314,
+    "sharpe_excess_rf": -0.404,
+    "sortino": -0.58,
+    "max_dd": -0.7481,
+    "max_dd_bars": 1128,
+    "calmar": -0.307,
+    "ulcer": 0.545,
+    "var95": -0.0389,
+    "cvar95": -0.0564,
+    "omega": 0.95,
+    "tail_ratio": 0.987,
+    "skew": 0.353,
+    "kurtosis": 6.956,
+    "hit_rate": 0.473,
+    "psr": 0.29,
     "time_in_market": null,
-    "turnover_ann": 12.47,
-    "bench_cagr": -0.0034,
-    "bench_sharpe": 0.351,
-    "info_ratio": -0.34,
-    "beta": 0.183,
-    "up_capture": 0.177,
-    "down_capture": 0.185
+    "turnover_ann": 13.21,
+    "bench_cagr": -0.1313,
+    "bench_sharpe": 0.155,
+    "info_ratio": -0.356,
+    "beta": 0.195,
+    "up_capture": 0.172,
+    "down_capture": 0.206
   },
   "trade_stats": {
-    "n_trades": 229,
-    "trades_per_year": 75.7,
-    "win_rate": 0.607,
-    "avg_trade": 0.0004,
-    "median_trade": 0.0319,
-    "avg_win": 0.1636,
-    "avg_loss": -0.2517,
-    "profit_factor": 1.004,
-    "payoff": 0.65,
+    "n_trades": 205,
+    "trades_per_year": 65.3,
+    "win_rate": 0.6,
+    "avg_trade": 0.0146,
+    "median_trade": 0.038,
+    "avg_win": 0.1526,
+    "avg_loss": -0.1923,
+    "profit_factor": 1.19,
+    "payoff": 0.793,
     "expectancy_r": null,
     "sqn": null,
-    "kelly_fraction": 0.002,
-    "max_consec_losses": 9,
-    "avg_bars": 37.0,
-    "avg_bars_win": 29.0,
-    "avg_bars_loss": 49.4,
-    "avg_mfe": 0.2041,
-    "avg_mae": -0.2271,
-    "edge_ratio": 0.899,
+    "kelly_fraction": 0.096,
+    "max_consec_losses": 7,
+    "avg_bars": 30.5,
+    "avg_bars_win": 23.3,
+    "avg_bars_loss": 41.2,
+    "avg_mfe": 0.1908,
+    "avg_mae": -0.1791,
+    "edge_ratio": 1.066,
     "exit_reasons": {
-      "signal": 229
+      "signal": 205
     },
     "long_short": {
       "-1": {
         "count": 61,
-        "mean": -0.0962
+        "mean": 0.0407
       },
       "1": {
-        "count": 168,
-        "mean": 0.0355
+        "count": 144,
+        "mean": 0.0036
       }
     }
   },
   "regimes": {
     "bull": {
-      "sharpe": 0.51,
-      "ann_ret": 0.2159,
-      "bars": 807
+      "sharpe": -0.07,
+      "ann_ret": -0.0318,
+      "bars": 830
     },
     "bear": {
-      "sharpe": -1.1,
-      "ann_ret": -0.5732,
-      "bars": 298
+      "sharpe": -0.88,
+      "ann_ret": -0.4557,
+      "bars": 317
     },
     "calm": {
-      "sharpe": 1.35,
-      "ann_ret": 0.4492,
-      "bars": 506
+      "sharpe": 0.87,
+      "ann_ret": 0.2697,
+      "bars": 532
     },
     "stressed": {
-      "sharpe": -0.71,
-      "ann_ret": -0.3738,
-      "bars": 599
+      "sharpe": -0.88,
+      "ann_ret": -0.5111,
+      "bars": 615
     },
     "vix_lt_20": {
-      "sharpe": 0.28,
-      "ann_ret": 0.1158,
-      "bars": 904
+      "sharpe": -0.37,
+      "ann_ret": -0.1641,
+      "bars": 925
     },
     "vix_20_30": {
-      "sharpe": -1.19,
-      "ann_ret": -0.6694,
-      "bars": 180
+      "sharpe": -0.1,
+      "ann_ret": -0.0553,
+      "bars": 198
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": -0.172,
-      "sharpe_delayed_1bar": -0.11,
+      "sharpe": -0.202,
+      "sharpe_delayed_1bar": -0.137,
       "retained": null
     },
     "neighbourhood": {
-      "neighbours": 1,
-      "best_sharpe": -0.162,
-      "neighbour_median": -0.479,
+      "neighbours": 2,
+      "best_sharpe": -0.19,
+      "neighbour_median": -0.56,
       "share_positive": 0.0,
       "stability": null
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": -0.175,
-      "sharpe_median": -0.173
+      "sharpe_min": -0.206,
+      "sharpe_median": -0.203
     },
     "random_entry": {
-      "actual_ret_per_exposure_ann": -0.1449,
-      "random_median_ann": -0.1768,
-      "random_p95_ann": 0.1021,
-      "trades_actual": 365,
-      "p_value": 0.44
+      "actual_ret_per_exposure_ann": -0.1717,
+      "random_median_ann": -0.0461,
+      "random_p95_ann": 0.1741,
+      "trades_actual": 450,
+      "p_value": 0.64
     },
     "mc_trade_shuffle": {
-      "maxdd_median": -0.4003,
-      "maxdd_p95": -0.5158,
-      "final_p05": -0.1873,
-      "final_median": -0.1873
+      "maxdd_median": -0.4727,
+      "maxdd_p95": -0.5999,
+      "final_p05": -0.169,
+      "final_median": -0.169,
+      "terminal_wealth_order_invariant": true,
+      "terminal_profit_interval_is_not_a_forecast": true,
+      "method": "TRADE_ORDER_PERMUTATION_DRAWDOWN_ONLY",
+      "return_uncertainty_method": "USE_OOS_CIRCULAR_BLOCK_BOOTSTRAP_INSTEAD"
+    },
+    "regime_block_path_stress": {
+      "method": "STATIONARY_CIRCULAR_BLOCK_WITH_COST_AND_LATENCY_STRESS",
+      "simulated_paths": 1000,
+      "mean_block": 10,
+      "extra_cost_bps": [
+        0.0,
+        5.0,
+        15.0
+      ],
+      "positive_bar_skip_probability": 0.02,
+      "terminal_p05": -0.9122,
+      "terminal_median": -0.6544,
+      "maxdd_p05": -0.9304,
+      "probability_drawdown_below_50pct": 0.937,
+      "diagnostic_only": true,
+      "not_broker_fills_or_future_forecast": true
     }
   },
   "protection_rules_passed": [],
   "recommended_overlay": "equity_ma_182",
-  "kelly_fraction": 0.002,
+  "kelly_fraction": 0.096,
   "oos_csv": "results/H069_funding_extreme_crypto_alts_1d_oos.csv",
-  "validated_at": "2026-10-21T17:55:10+00:00",
+  "validated_at": "2026-12-02T10:25:48+00:00",
   "accepted_at": null,
-  "data_end": "2026-10-20 00:00:00"
+  "data_end": "2026-12-01 00:00:00"
 }

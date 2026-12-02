@@ -2,12 +2,13 @@
   "verdict": "WATCH",
   "previous_verdict": "WATCH",
   "reasons": [
-    "DSR 0.816 < 0.9 (luck not excluded after 17 trials)",
-    "OOS Sharpe (excess of T-bill) 0.266 < 0.5",
-    "OOS MaxDD -0.4708 worse than -0.45 (local or USD)",
+    "DSR 0.812 < 0.9 (luck not excluded after 3 trials)",
+    "OOS Sharpe (excess of T-bill) 0.22 < 0.5",
+    "OOS MaxDD -0.6386 worse than -0.45 (local or USD)",
+    "only 53% of OOS years positive",
     "with 2x costs it does not beat the equal-weight benchmark",
-    "PBO 0.657 > 0.5 (variant selection is overfit)",
-    "Reality Check p 0.904 > 0.1 (best variant may be data-mined)"
+    "PBO missing or > 0.5 for multiple trials",
+    "Reality Check p missing or > 0.1"
   ],
   "strategy": "copper_gold_rotation",
   "kind": "strategy",
@@ -23,121 +24,122 @@
     "start": "2008-01-01",
     "status": "active"
   },
-  "variant": "copper_gold_rotation|n=100|overlay=vt20",
+  "variant": "copper_gold_rotation|n=200",
   "params": {
-    "n": 100,
-    "_overlay": "vt20"
+    "n": 200
   },
   "targets": {},
   "targets_observe_only": {
-    "SLV": 0.1149,
-    "CPER": 0.1149,
-    "PPLT": 0.1149,
-    "PALL": 0.1149,
-    "SIL": 0.1149,
-    "COPX": 0.1149
+    "GLD": 0.5,
+    "GDX": 0.5
   },
-  "gate_sharpe": 0.266,
-  "pbo": 0.657,
-  "reality_check_p": 0.904,
-  "dsr": 0.816,
-  "n_trials": 17,
+  "gate_sharpe": 0.22,
+  "pbo": 0.947,
+  "reality_check_p": 0.64,
+  "dsr": 0.812,
+  "n_trials": 3,
   "oos": {
     "start": "2012-01-06 00:00:00",
-    "end": "2026-10-16 00:00:00",
-    "years": 14.78,
-    "cagr": 0.0516,
-    "vol": 0.219,
-    "sharpe": 0.34,
-    "sharpe_excess_rf": 0.266,
-    "sortino": 0.385,
-    "max_dd": -0.4708,
-    "max_dd_bars": 406,
-    "calmar": 0.11,
-    "ulcer": 0.2644,
-    "var95": -0.0472,
-    "cvar95": -0.0667,
-    "omega": 1.154,
-    "tail_ratio": 1.067,
-    "skew": -0.238,
-    "kurtosis": 5.501,
-    "hit_rate": 0.409,
-    "psr": 0.903,
+    "end": "2026-12-04 00:00:00",
+    "years": 14.91,
+    "cagr": 0.0408,
+    "vol": 0.2547,
+    "sharpe": 0.285,
+    "sharpe_excess_rf": 0.22,
+    "sortino": 0.316,
+    "max_dd": -0.6386,
+    "max_dd_bars": 461,
+    "calmar": 0.064,
+    "ulcer": 0.3518,
+    "var95": -0.0524,
+    "cvar95": -0.0756,
+    "omega": 1.112,
+    "tail_ratio": 1.124,
+    "skew": -0.174,
+    "kurtosis": 3.021,
+    "hit_rate": 0.524,
+    "psr": 0.863,
     "time_in_market": null,
-    "turnover_ann": 10.69,
-    "bench_cagr": 0.0622,
-    "bench_sharpe": 0.373,
-    "info_ratio": -0.102,
-    "beta": 0.756,
-    "up_capture": 0.756,
-    "down_capture": 0.744
+    "turnover_ann": 7.31,
+    "bench_cagr": 0.0483,
+    "bench_sharpe": 0.317,
+    "info_ratio": -0.033,
+    "beta": 0.94,
+    "up_capture": 0.97,
+    "down_capture": 0.972
   },
   "trade_stats": null,
   "regimes": {
     "bull": {
-      "sharpe": 1.15,
-      "ann_ret": 0.2755,
+      "sharpe": 1.33,
+      "ann_ret": 0.3389,
       "bars": 446
     },
     "bear": {
-      "sharpe": -1.12,
-      "ann_ret": -0.2005,
-      "bars": 326
+      "sharpe": -1.16,
+      "ann_ret": -0.2841,
+      "bars": 333
     },
     "calm": {
-      "sharpe": -0.13,
-      "ann_ret": -0.0213,
-      "bars": 399
+      "sharpe": -0.34,
+      "ann_ret": -0.066,
+      "bars": 401
     },
     "stressed": {
-      "sharpe": 0.68,
-      "ann_ret": 0.177,
-      "bars": 373
+      "sharpe": 0.72,
+      "ann_ret": 0.2196,
+      "bars": 378
     },
     "vix_lt_20": {
-      "sharpe": 0.42,
-      "ann_ret": 0.0756,
-      "bars": 579
+      "sharpe": 0.21,
+      "ann_ret": 0.0466,
+      "bars": 583
     },
     "vix_20_30": {
-      "sharpe": 0.06,
-      "ann_ret": 0.0144,
-      "bars": 163
+      "sharpe": 0.55,
+      "ann_ret": 0.151,
+      "bars": 165
+    },
+    "vix_ge_30": {
+      "sharpe": 0.27,
+      "ann_ret": 0.1433,
+      "bars": 31
     },
     "curve_inverted": {
-      "sharpe": 0.73,
-      "ann_ret": 0.1441,
+      "sharpe": 0.93,
+      "ann_ret": 0.2182,
       "bars": 125
     },
     "curve_normal": {
-      "sharpe": 0.27,
-      "ann_ret": 0.0611,
-      "bars": 647
+      "sharpe": 0.17,
+      "ann_ret": 0.0448,
+      "bars": 654
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": 0.322,
-      "sharpe_delayed_1bar": 0.323,
-      "retained": 1.002
+      "sharpe": 0.252,
+      "sharpe_delayed_1bar": 0.193,
+      "retained": 0.765
     },
     "neighbourhood": {
-      "neighbours": 1,
-      "best_sharpe": 0.322,
-      "neighbour_median": 0.3,
+      "neighbours": 2,
+      "best_sharpe": 0.252,
+      "neighbour_median": 0.363,
       "share_positive": 1.0,
-      "stability": 0.933
+      "stability": 1.443
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 0.312,
-      "sharpe_median": 0.32
+      "sharpe_min": 0.248,
+      "sharpe_median": 0.25
     }
   },
-  "recommended_overlay": "dd_brake_0.1",
+  "protection_rules_passed": [],
+  "recommended_overlay": "equity_ma_8",
   "kelly_fraction": null,
   "oos_csv": "results/H050_copper_gold_rotation_metals_etf_1w_oos.csv",
-  "validated_at": "2026-10-17T09:05:09+00:00",
+  "validated_at": "2026-12-02T10:22:13+00:00",
   "accepted_at": null,
-  "data_end": "2026-10-16 00:00:00"
+  "data_end": "2026-12-04 00:00:00"
 }
