@@ -164,11 +164,15 @@ def cycle(panel, costs, assets, root, timeframe, *, now, seconds=15, max_work=8)
         q = prepare(a)
         if q is None:
             continue
+        archive = Path("_shared_native") / timeframe / grid.digest(a)[:20] / (
+            grid.fingerprint(q,q.index[-1]) + ".json.gz")
+        shared = root.parent / archive
         q = restrict(q, q.index[-LOOKBACK_BARS:])
         start, anchor = grid.utc(q.index[0]).isoformat(), grid.utc(q.index[-1]).isoformat()
         snap = {"asset": a, "variant": v, "registered": now.isoformat(),
                 "start": start, "anchor": anchor, "prefix_sha256": grid.fingerprint(q,anchor),
-                "forward_status": "WAITING_FUTURE_BARS"}
+                "forward_status": "WAITING_FUTURE_BARS",
+                "shared_archive": str(archive) if shared.is_file() else None}
         if len(q.index) >= MIN_HISTORY_BARS:
             snap["retrospective"] = measured(q, v, costs)
         else:
@@ -202,6 +206,7 @@ def main():
     a = parser.parse_args()
     base = load_yaml("config/arena.yaml")
     assets = universe(base["universe"])["tickers"]
+    failed = []
     for tf in base.get("timeframes", ["4h", "1d"]):
         cfg = {k: dict(v) if isinstance(v, dict) else v for k,v in base.items()}
         for k,v in (base.get("by_timeframe",{}).get(tf) or {}).items():
@@ -216,8 +221,13 @@ def main():
         for side in base.get("sides", ["both","long","short"]):
             print(grid.canonical(grid.run_slice(p, costs, {**cfg,"side":side}, assets,
                                                a.out, seconds=a.seconds)), flush=True)
-        print(grid.canonical(cycle(p, costs, assets, a.out / "factor-expansion", tf,
-                                   now=pd.Timestamp.now(tz="UTC"))), flush=True)
+        try:
+            print(grid.canonical(cycle(p, costs, assets, a.out / "factor-expansion", tf,
+                                       now=pd.Timestamp.now(tz="UTC"))), flush=True)
+        except Exception as exc:
+            failed.append(f"{tf}:{type(exc).__name__}:{exc}")
+    if failed:
+        raise SystemExit("FACTOR_EXPANSION_UNVERIFIED " + "; ".join(failed))
 
 
 if __name__ == "__main__":
