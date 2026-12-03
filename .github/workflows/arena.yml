@@ -60,8 +60,10 @@ jobs:
         with: {python-version: '3.11', cache: pip}
       - if: steps.ready.outputs.go == 'true'
         run: pip install -r requirements.txt
-      - if: steps.ready.outputs.go == 'true'
-        uses: actions/cache@v4
+      - name: Restore Arena data cache
+        if: steps.ready.outputs.go == 'true'
+        id: arena-cache
+        uses: actions/cache/restore@v4
         with:
           path: data/cache
           key: arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-${{ github.run_id }}
@@ -69,6 +71,11 @@ jobs:
             arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-
             arena-data-${{ matrix.timeframe }}-
             arena-data-
+      - name: Record restored cache contents
+        if: steps.ready.outputs.go == 'true' && steps.arena-cache.outputs.cache-matched-key != '' && steps.arena-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 scripts/arena_cache_snapshot.py capture "$RUNNER_TEMP/arena-cache-before"
       - if: steps.ready.outputs.go == 'true'
         name: Compute only this book
         env:
@@ -94,6 +101,23 @@ jobs:
         run: |
           probe="$RUNNER_TEMP/repo-resource-$GITHUB_RUN_ID-$GITHUB_JOB/probe.py"
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
+      - name: Compare disposable cache after the book was persisted
+        if: success() && steps.ready.outputs.go == 'true' && steps.arena-cache.outputs.cache-hit != 'true'
+        id: arena-cache-compare
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          RESTORED_KEY: ${{ steps.arena-cache.outputs.cache-matched-key }}
+          ARENA_CACHE_SCOPE: arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-
+        run: python3 scripts/arena_cache_snapshot.py compare "$RUNNER_TEMP/arena-cache-before"
+      - name: Save Arena snapshot only when not proven redundant
+        if: success() && steps.ready.outputs.go == 'true' && steps.arena-cache.outputs.cache-hit != 'true' && steps.arena-cache-compare.outputs.redundant != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: data/cache
+          key: arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-${{ github.run_id }}
+
   package-site:
     needs: arena
     timeout-minutes: 360
