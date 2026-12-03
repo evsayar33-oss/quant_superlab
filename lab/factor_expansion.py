@@ -80,6 +80,23 @@ def measured(q, v, costs, registered=None):
             "fee_slippage_2x": grid.metrics(q, s, v, "both", stress, registered)}
 
 
+def paired(q, v, costs, registered=None):
+    trial = measured(q, v, costs, registered)
+    if v["factor"] == "control":
+        return trial
+    # Match the identical source snapshot, engine, warmup, cut and risk policy.
+    control = measured(q, {**v, "factor": "control"}, costs, registered)
+    trial["control_same_window"] = control
+    for case in ("base", "fee_slippage_2x"):
+        one, ref = trial[case], control[case]
+        trial[case]["delta_vs_control_net_return"] = (
+            one["net_return"] - ref["net_return"]
+            if one.get("net_return") is not None and ref.get("net_return") is not None
+            else None
+        )
+    return trial
+
+
 def cycle(panel, costs, assets, root, timeframe, *, now, seconds=15, max_work=8):
     """Advance exactly reproducible experiments with separate new/revisit lanes."""
     root = Path(root)
@@ -146,7 +163,7 @@ def cycle(panel, costs, assets, root, timeframe, *, now, seconds=15, max_work=8)
             row["forward_status"] = "WAITING_FUTURE_BARS"
             continue
         q = restrict(q, q.index[q.index <= post[FORWARD_BARS - 1]])
-        row["forward"] = measured(q, v, costs, reg)
+        row["forward"] = paired(q, v, costs, reg)
         row["forward_through"] = grid.utc(post[FORWARD_BARS - 1]).isoformat()
         row["forward_status"] = row["forward"]["base"]["status"]
         advances += 1
@@ -174,7 +191,7 @@ def cycle(panel, costs, assets, root, timeframe, *, now, seconds=15, max_work=8)
                 "forward_status": "WAITING_FUTURE_BARS",
                 "shared_archive": str(archive) if shared.is_file() else None}
         if len(q.index) >= MIN_HISTORY_BARS:
-            snap["retrospective"] = measured(q, v, costs)
+            snap["retrospective"] = paired(q, v, costs)
         else:
             snap["retrospective"] = {"base": {"status": "HISTORY_TOO_SHORT_FORWARD_REGISTERED"}}
         state["cells"][str(pos)] = snap
@@ -187,6 +204,9 @@ def cycle(panel, costs, assets, root, timeframe, *, now, seconds=15, max_work=8)
                   for r in state["cells"].values()),
               "forward_with_exposure": sum(
                   r["forward_status"] == "MEASURED_DESCRIPTIVE" for r in state["cells"].values()),
+              "historical_matched_control": sum(
+                  r["retrospective"]["base"].get("delta_vs_control_net_return") is not None
+                  for r in state["cells"].values()),
               "status_counts": pd.Series([r["forward_status"] for r in state["cells"].values()],
                                          dtype="object").value_counts().to_dict(),
               "source_status": state["asset_status"],"research_only":True,

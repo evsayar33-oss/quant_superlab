@@ -36,6 +36,16 @@ class FactorExpansion(unittest.TestCase):
         for x,s in zip(variants,signals):
             pd.testing.assert_frame_equal(s.iloc[:80],f.signals(panel(80),x).entry_long)
 
+    def test_noncontrol_variant_is_compared_on_exact_same_window_and_costs(self):
+        p = panel(120)
+        out = f.paired(p, dict(f.variants()[0], factor="volume_pct20"), Costs())
+        ctrl = f.measured(p, f.variants()[0], Costs())
+        self.assertEqual(out["control_same_window"], ctrl)
+        self.assertEqual(out["base"]["bars"], ctrl["base"]["bars"])
+        value, base = out["base"].get("net_return"), ctrl["base"].get("net_return")
+        self.assertEqual(out["base"]["delta_vs_control_net_return"],
+                         value-base if value is not None and base is not None else None)
+
     def test_short_history_registers_then_measures_exact_forward_or_holds_revisions(self):
         p=panel(50)
         now=p.index[-1]+pd.Timedelta(hours=4)
