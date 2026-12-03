@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - 'lab/full_grid.py'
+      - 'lab/full_grid_coverage_audit.py'
+      - 'tests/test_full_grid_coverage_audit.py'
       - 'lab/panel.py'
       - '.github/workflows/full_grid_research.yml'
       - 'config/arena.yaml'
@@ -14,6 +16,8 @@ on:
   pull_request:
     paths:
       - 'lab/full_grid.py'
+      - 'lab/full_grid_coverage_audit.py'
+      - 'tests/test_full_grid_coverage_audit.py'
       - 'lab/panel.py'
       - 'tests/test_coverage_continuity.py'
       - '.github/workflows/full_grid_research.yml'
@@ -35,7 +39,9 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: python -m pip install -r requirements.txt
-      - run: python -m unittest discover -s tests -p test_coverage_continuity.py -v
+      - run: |
+          python -m unittest discover -s tests -p test_coverage_continuity.py -v
+          python -m unittest discover -s tests -p test_full_grid_coverage_audit.py -v
       - uses: actions/cache@v4
         if: github.event_name != 'pull_request'
         with:
@@ -65,6 +71,11 @@ jobs:
         run: |
           set -euo pipefail
           python -m lab.full_grid --out "$GRID_STATE/evidence/full_grid" --seconds 60 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Audit research receipts without changing catalog identity
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          python -m lab.full_grid_coverage_audit --root "$GRID_STATE/evidence/full_grid" --out "$GRID_STATE/evidence/full_grid/coverage-audit.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Persist research evidence only
         if: always() && github.event_name != 'pull_request' && env.GRID_STATE != ''
         run: |
