@@ -1,13 +1,25 @@
 #!/usr/bin/env bash
-# Copy the current content of the `results` branch into ./results (reports, OOS series, charts).
-# Main branch keeps only small decision files; heavy outputs live on `results` (single commit).
-set -u
-rm -rf _res
-if git clone -q --depth 1 -b results "https://github.com/${GITHUB_REPOSITORY}.git" _res 2>/dev/null; then
+# Read the current results snapshot before merging new output.
+set -euo pipefail
+: "${GITHUB_REPOSITORY:?}"
+url="https://github.com/${GITHUB_REPOSITORY}.git"
+record="$(git rev-parse --git-path results-source)"
+rm -f -- "$record"
+temp="$(mktemp -d)"
+trap 'rm -rf -- "$temp"' EXIT
+if git ls-remote --exit-code --heads "$url" refs/heads/results >/dev/null; then
+  git clone -q --depth 1 -b results "$url" "$temp/repo"
+  test -d "$temp/repo/results"
   mkdir -p results
-  cp -r _res/results/. results/ 2>/dev/null || true
-  echo "[results] fetched $(find results -type f | wc -l) files"
+  cp -r "$temp/repo/results/." results/
+  git -C "$temp/repo" rev-parse HEAD > "$record"
+  echo "[results] fetched previous snapshot"
 else
-  echo "[results] no results branch yet"
+  code=$?
+  if [ "$code" -ne 2 ]; then
+    echo "[results] remote lookup failed; refusing to publish without preserved history" >&2
+    exit "$code"
+  fi
+  printf '%s\n' absent > "$record"
+  echo "[results] no results branch yet (verified)"
 fi
-rm -rf _res

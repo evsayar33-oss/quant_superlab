@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
-# Publish ./results to the `results` branch as ONE fresh commit (force push).
+# Publish ./results as one fresh commit only if its source snapshot is still current.
 # Old versions are not kept in git history -> the repository never grows with charts/CSVs.
 set -euo pipefail
 : "${GITHUB_TOKEN:?}" "${GITHUB_REPOSITORY:?}"
+record="$(git rev-parse --git-path results-source)"
+test -s "$record" || { echo "[results] no verified source snapshot" >&2; exit 1; }
+expected="$(cat "$record")"
+if [ "$expected" = absent ]; then
+  expected=""
+elif ! [[ "$expected" =~ ^[0-9a-f]{40}$ ]]; then
+  echo "[results] invalid source snapshot" >&2
+  exit 1
+fi
 rm -rf _pub && mkdir -p _pub/results
 cp -r results/. _pub/results/
 cat > _pub/README.md <<'MD'
@@ -21,6 +30,6 @@ git config user.name "quant-lab-bot"
 git config user.email "actions@users.noreply.github.com"
 git add -A
 git commit -q -m "results $(date -u +%F_%H%M)"
-git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" results
+git push -q --force-with-lease="refs/heads/results:$expected" "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" results
 cd .. && rm -rf _pub
 echo "[results] published"
