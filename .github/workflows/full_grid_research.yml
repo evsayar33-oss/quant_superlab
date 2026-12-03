@@ -28,7 +28,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: exact-full-grid-evidence
+  group: ${{ github.event_name == 'pull_request' && format('exact-full-grid-validation-{0}', github.ref) || 'exact-full-grid-evidence' }}
   cancel-in-progress: false
 jobs:
   full-grid:
