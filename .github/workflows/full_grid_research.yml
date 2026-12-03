@@ -7,6 +7,8 @@ on:
     branches: [main]
     paths:
       - 'lab/full_grid.py'
+      - 'lab/factor_expansion.py'
+      - 'tests/test_factor_expansion.py'
       - 'lab/full_grid_coverage_audit.py'
       - 'tests/test_full_grid_coverage_audit.py'
       - 'lab/panel.py'
@@ -16,6 +18,8 @@ on:
   pull_request:
     paths:
       - 'lab/full_grid.py'
+      - 'lab/factor_expansion.py'
+      - 'tests/test_factor_expansion.py'
       - 'lab/full_grid_coverage_audit.py'
       - 'tests/test_full_grid_coverage_audit.py'
       - 'lab/panel.py'
@@ -24,7 +28,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: exact-full-grid-evidence
+  group: ${{ github.event_name == 'pull_request' && format('exact-full-grid-validation-{0}', github.ref) || 'exact-full-grid-evidence' }}
   cancel-in-progress: false
 jobs:
   full-grid:
@@ -42,6 +46,7 @@ jobs:
       - run: |
           python -m unittest discover -s tests -p test_coverage_continuity.py -v
           python -m unittest discover -s tests -p test_full_grid_coverage_audit.py -v
+          python -m unittest discover -s tests -p test_factor_expansion.py -v
       - uses: actions/cache@v4
         if: github.event_name != 'pull_request'
         with:
@@ -70,9 +75,9 @@ jobs:
           LAB_CACHE_HOURS: '0'
         run: |
           set -euo pipefail
-          python -m lab.full_grid --out "$GRID_STATE/evidence/full_grid" --seconds 60 | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m lab.factor_expansion --out "$GRID_STATE/evidence/full_grid" --seconds 60 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Audit research receipts without changing catalog identity
-        if: github.event_name != 'pull_request'
+        if: always() && github.event_name != 'pull_request' && env.GRID_STATE != ''
         run: |
           set -euo pipefail
           python -m lab.full_grid_coverage_audit --root "$GRID_STATE/evidence/full_grid" --out "$GRID_STATE/evidence/full_grid/coverage-audit.json" | tee -a "$GITHUB_STEP_SUMMARY"
