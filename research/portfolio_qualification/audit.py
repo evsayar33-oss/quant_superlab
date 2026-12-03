@@ -178,6 +178,12 @@ def interpret(project, fetched):
         m.update(historical_graded=s.get("records_graded"),
                  historical_end=e["historical"].get("end"))
         out["status"] = "HISTORICAL_REPLAY_FORWARD_GATE_UNKNOWN"
+    elif profile == "temel" and "latest" in e:
+        metadata = e["latest"].get("metadata", {})
+        m.update({k: metadata.get(k) for k in ("cell_count", "expected_cell_count",
+            "observable_cells", "proven_cells", "fusion_registered", "fusion_settled", "observed_at")})
+        m["cross_catalogue_methods"] = len(e.get("cross", {}).get("methods", []))
+        out["status"] = "FUSION_RESEARCH_ONLY_INDEPENDENT_GATE_REQUIRED"
     elif profile in ("eaverse", "ict"):
         out["status"] = "NON_MAIN_EVIDENCE_REQUIRES_SEPARATE_AUDIT"
     return out

@@ -18,7 +18,7 @@ class Qualification(unittest.TestCase):
             "evidence": evidence, "ref_pins": {}, "errors": {}, "observed_sources": list(evidence)})
 
     def test_all_ten_projects_are_distinct(self):
-        self.assertEqual(len(self.projects), 10)
+        self.assertEqual(len(self.projects), 11)
 
     def test_lab_watch_and_reject_never_promoted(self):
         r = self.item("quant_superlab", {"registry": {"hypotheses": {

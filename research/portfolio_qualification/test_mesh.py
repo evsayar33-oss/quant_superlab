@@ -53,7 +53,7 @@ class MeshEvidenceContract(unittest.TestCase):
         self.assertEqual(h054_band_study(state)["status"],"SHADOW_WINDOWS_UNMATCHED_OR_INVALID")
 
     def test_all_ten_projects_have_native_source_contracts(self):
-        self.assertEqual(len(NATIVE_SOURCES), 10)
+        self.assertEqual(len(NATIVE_SOURCES), 11)
         from research.portfolio_qualification.audit import load_catalog
         self.assertEqual(set(NATIVE_SOURCES),
                          {p["name"] for p in load_catalog()["projects"]})

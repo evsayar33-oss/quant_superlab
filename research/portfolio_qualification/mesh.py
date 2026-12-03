@@ -40,6 +40,10 @@ MAX_ROWS = 25000
 # Primary/secondary sources have different roles. No retrospective first-seen
 # observation is created from old snapshots on installation day.
 NATIVE_SOURCES = {
+    "temel_eaverse": (
+        ("latest", "@default", "state/latest.json", True),
+        ("coverage", "@default", "state/coverage_forward/report.json", False),
+        ("cross", "@default", "state/coverage_cross_v1/report.json", False)),
     "quant_superlab": (
         ("registry", "@default", "decisions/registry.json", True),
         ("hypotheses", "@default", "hypotheses/registry.yaml", False),
@@ -251,6 +255,13 @@ def native_summary(repo, contents):
             j.get("tier1_bridge", {}).get("asof_utc"))]
         stamps = [v for v in stamps if v is not None]
         asof = max(stamps).isoformat() if stamps else None
+    elif repo == "temel_eaverse":
+        meta = j.get("latest", {}).get("metadata", {})
+        m = {k: meta.get(k) for k in ("cell_count", "expected_cell_count",
+             "observable_cells", "proven_cells", "fusion_registered", "fusion_settled")}
+        m["coverage_methods"] = len(j.get("coverage", {}).get("methods", []))
+        m["cross_methods"] = len(j.get("cross", {}).get("methods", []))
+        asof = meta.get("observed_at")
     elif repo == "early_accumulation_radar":
         a = j.get("crypto", {})
         b = j.get("v11", {})
@@ -555,6 +566,11 @@ def tier1_asof_flow_study(raw):
 
 def native_study(repo, contents):
     j = {k: json_obj(raw) for k, raw in contents.items()}
+    if repo == "temel_eaverse":
+        return {"status": "NATIVE_FUSION_CATALOG_OBSERVED_RESEARCH_ONLY",
+                "coverage_methods": len(j.get("coverage", {}).get("methods", [])),
+                "cross_methods": len(j.get("cross", {}).get("methods", [])),
+                "validated_alpha": False, "automatic_promotion": False}
     if repo == "bist_orderflow_quant":
         return bist_training_only(j.get("variants", {}))
     if repo == "us_f1_bot":
@@ -727,6 +743,8 @@ def run(repo, root, out, ledger, release_file=None):
     valid_original_observations = sum(
         x.get("source_revision_same_observation") is False and
         x.get("native_observation_utc") is not None for x in after)
+    from .scope import inspect
+    coverage = inspect(repo, root)
     candidate_set = designs(p)
     experiments = [{
         "id": x["id"], "features": x["signal_information_groups"],
@@ -748,6 +766,7 @@ def run(repo, root, out, ledger, release_file=None):
         "source_telemetry": s["source_telemetry"],
         "source_native_metrics": s["native_metrics"],
         "native_research_analysis": s["research"],
+        "research_scope": coverage,
         "research_ideas": len(experiments),
         "first_seen_observation_count": valid_original_observations,
         "append_state": result,
@@ -761,6 +780,8 @@ def run(repo, root, out, ledger, release_file=None):
     out.mkdir(parents=True, exist_ok=True)
     (out / "source_audit.json").write_text(
         json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
+    (out / "research_scope.json").write_text(
+        json.dumps(coverage, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (out / "source_detail.json").write_text(
         json.dumps(s["source_telemetry"], indent=2, sort_keys=True, ensure_ascii=False) + "\n",
         encoding="utf-8")
@@ -781,6 +802,10 @@ def run(repo, root, out, ledger, release_file=None):
               str(s["source_telemetry"]["missing_source_count"]) + "**.",
           "Report dates are NOT evidence of earlier public availability.",
           "", "Collection: **" + result["status"] + "**."]
+    md += ["", "## Native executable research scope (not strategy approval)",
+           *[f"- {axis}: {value['status']} — {', '.join(value['paths']) or 'no native implementation registered'}"
+             for axis, value in coverage["axes"].items()],
+           "", "Code presence never means a completed or validated trial."]
     if s["input_errors"]:
         md += ["", "Missing sources: " + ", ".join(
             k + "=" + x["type"] for k, x in sorted(s["input_errors"].items()))]
