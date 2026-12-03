@@ -8,11 +8,15 @@ on:
     paths:
       - '.github/workflows/portfolio_native_mesh.yml'
       - 'research/portfolio_qualification/mesh.py'
+      - 'research/portfolio_qualification/scope.py'
+      - 'research/portfolio_qualification/catalog.json'
       - 'research/source_discovery/telemetry.py'
   pull_request:
     paths:
       - '.github/workflows/portfolio_native_mesh.yml'
       - 'research/portfolio_qualification/mesh.py'
+      - 'research/portfolio_qualification/scope.py'
+      - 'research/portfolio_qualification/catalog.json'
       - 'research/portfolio_qualification/test_mesh.py'
       - 'research/portfolio_qualification/test_free_history*.py'
       - 'research/source_discovery/telemetry.py'
@@ -28,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - name: Start bounded resource telemetry
         continue-on-error: true
         run: python3 scripts/resource_probe.py start

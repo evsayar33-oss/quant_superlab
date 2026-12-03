@@ -8,6 +8,8 @@ on:
     paths:
       - 'lab/full_grid.py'
       - 'lab/factor_expansion.py'
+      - 'lab/native_challenger_grid.py'
+      - 'tests/test_native_challenger_grid.py'
       - 'tests/test_factor_expansion.py'
       - 'lab/full_grid_coverage_audit.py'
       - 'tests/test_full_grid_coverage_audit.py'
@@ -19,6 +21,8 @@ on:
     paths:
       - 'lab/full_grid.py'
       - 'lab/factor_expansion.py'
+      - 'lab/native_challenger_grid.py'
+      - 'tests/test_native_challenger_grid.py'
       - 'tests/test_factor_expansion.py'
       - 'lab/full_grid_coverage_audit.py'
       - 'tests/test_full_grid_coverage_audit.py'
@@ -47,6 +51,7 @@ jobs:
           python -m unittest discover -s tests -p test_coverage_continuity.py -v
           python -m unittest discover -s tests -p test_full_grid_coverage_audit.py -v
           python -m unittest discover -s tests -p test_factor_expansion.py -v
+          python -m unittest discover -s tests -p test_native_challenger_grid.py -v
       - uses: actions/cache@v4
         if: github.event_name != 'pull_request'
         with:
@@ -76,6 +81,28 @@ jobs:
         run: |
           set -euo pipefail
           python -m lab.factor_expansion --out "$GRID_STATE/evidence/full_grid" --seconds 60 | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Execute new native challenger grid (retrospective; no orders)
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native-challenger-receipts" "$RUNNER_TEMP/native-challenger-state"
+          if test -d "$GRID_STATE/evidence/native_challenger"; then
+            cp -a "$GRID_STATE/evidence/native_challenger/." "$RUNNER_TEMP/native-challenger-state/"
+          fi
+          python -m lab.native_challenger_grid --out "$RUNNER_TEMP/native-challenger-state" --receipts "$RUNNER_TEMP/native-challenger-receipts" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Preserve bounded detailed challenger receipts outside git
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-challenger-${{ github.run_id }}
+          path: ${{ runner.temp }}/native-challenger-receipts
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Checkpoint challenger cursor only after artifact preservation
+        if: success() && github.event_name != 'pull_request'
+        run: |
+          mkdir -p "$GRID_STATE/evidence/native_challenger"
+          cp -a "$RUNNER_TEMP/native-challenger-state/." "$GRID_STATE/evidence/native_challenger/"
       - name: Audit research receipts without changing catalog identity
         if: always() && github.event_name != 'pull_request' && env.GRID_STATE != ''
         run: |
@@ -88,6 +115,7 @@ jobs:
           git -C "$GRID_STATE" config user.name 'github-actions[bot]'
           git -C "$GRID_STATE" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C "$GRID_STATE" add evidence/full_grid
+          if test -d "$GRID_STATE/evidence/native_challenger"; then git -C "$GRID_STATE" add evidence/native_challenger; fi
           if ! git -C "$GRID_STATE" diff --cached --quiet; then
             git -C "$GRID_STATE" commit -m 'research(full-grid): append native evidence [skip ci]'
             git -C "$GRID_STATE" push origin HEAD:refs/heads/research/full-grid-evidence
