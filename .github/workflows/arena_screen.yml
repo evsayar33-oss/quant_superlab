@@ -68,6 +68,8 @@ jobs:
           if [ "$S2" = "on" ] || [ "$S2" = "off" ]; then ARGS="$ARGS --stage2 $S2"; fi
           if [ -n "${{ github.event.inputs.universe }}" ]; then ARGS="$ARGS --universe ${{ github.event.inputs.universe }}"; fi
           python run.py $ARGS
+      - name: Verify the new screen report before committing the roster
+        run: python scripts/arena_screen_reports.py results
       - name: Commit roster to main
         run: |
           KEY="${{ matrix.timeframe }}"; if [ "${{ matrix.side }}" != "both" ]; then KEY="${KEY}_${{ matrix.side }}"; fi
@@ -77,6 +79,7 @@ jobs:
           name: arena-screen-${{ matrix.timeframe }}-${{ matrix.side }}
           retention-days: 14
           path: results/arena_screen_*
+          if-no-files-found: error
 
       - name: Report runner capacity
         if: always()
@@ -102,10 +105,8 @@ jobs:
         with:
           pattern: arena-screen-*
           path: _parts
-      - run: |
-          mkdir -p results
-          for d in _parts/*; do cp -r "$d"/. results/ 2>/dev/null || true; done
-          rm -rf _parts
+      - name: Publish only complete fresh screen results
+        run: python3 scripts/arena_screen_reports.py _parts --copy-to results
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/publish_results.sh
