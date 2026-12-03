@@ -40,6 +40,14 @@ class GuardianTests(unittest.TestCase):
                      for i, d, expired in [(1, 20, False), (2, 6, False), (3, -1, True), (4, 1, False)]]
         self.assertEqual([a['id'] for a in guardian.archive_candidates(artifacts, now)], [4, 2])
 
+    def test_urgent_archive_burst_is_prioritized_with_a_hard_bound(self):
+        now = datetime.now(timezone.utc)
+        soon = {'expires_at': (now + timedelta(days=2)).isoformat()}
+        later = {'expires_at': (now + timedelta(days=6)).isoformat()}
+        self.assertEqual(guardian.archive_batch_limit([later]*100, now), 20)
+        self.assertEqual(guardian.archive_batch_limit([soon]*47+[later]*2, now), 47)
+        self.assertEqual(guardian.archive_batch_limit([soon]*100, now), 60)
+
     def test_corrupted_archive_cannot_be_verified(self):
         with tempfile.TemporaryDirectory() as d:
             a, b = Path(d)/'a', Path(d)/'b'
