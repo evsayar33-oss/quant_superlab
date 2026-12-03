@@ -78,6 +78,13 @@ def archive_candidates(artifacts, now):
                   key=lambda a: (a["expires_at"], a["id"]))
 
 
+def archive_batch_limit(candidates, now):
+    # A single daily pass must not leave a burst of nearly expired evidence
+    # waiting behind the usual throughput cap. Keep the existing time bound.
+    urgent = sum(utc(a["expires_at"]) <= now + timedelta(days=3) for a in candidates)
+    return min(60, max(20, urgent))
+
+
 def verify_copy(original, recovered, expected=None):
     digest = sha256(original)
     if expected and expected != "sha256:" + digest:
@@ -227,8 +234,9 @@ def audit(repo, apply=False, archive=True):
                 candidates = [a for a in archive_candidates(active, now) if a['id'] not in archived_ids]
                 completed = 0
                 if apply and archive:
-                    for artifact in candidates:
-                        if time.monotonic() - start > 300 or completed >= 20:
+                    limit = archive_batch_limit(candidates, now)
+                    for attempts, artifact in enumerate(candidates):
+                        if time.monotonic() - start > 300 or attempts >= limit:
                             break
                         if artifact["size_in_bytes"] > 512 * MIB:
                             errors.append(f"artifact {artifact['id']}: exceeds 512 MiB archive worker limit")
