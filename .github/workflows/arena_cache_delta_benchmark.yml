@@ -1,0 +1,93 @@
+name: Arena cache delta measurement (NO TRADING)
+on:
+  push:
+    branches: ['fix/research-capacity-*']
+    paths: ['scripts/arena_cache_delta.py', 'tests/test_arena_cache_delta.py', '.github/workflows/arena_cache_delta_benchmark.yml']
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        timeframe: ['1d', '4h']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          zstd --version
+          python3 -m unittest discover -s tests -p test_arena_cache_delta.py -v
+          mkdir -p "$RUNNER_TEMP/arena-measurement"
+      - uses: actions/cache/restore@v4
+        id: previous-both
+        with:
+          path: data/cache
+          key: arena-data-${{ matrix.timeframe }}-both-47169288612
+      - name: Require exact historical cache and isolate it
+        env:
+          HIT: ${{ steps.previous-both.outputs.cache-hit }}
+        run: |
+          test "$HIT" = true
+          mv data/cache "$RUNNER_TEMP/arena-measurement/previous-both"
+      - uses: actions/cache/restore@v4
+        id: previous-long
+        with:
+          path: data/cache
+          key: arena-data-${{ matrix.timeframe }}-long-47169288612
+      - name: Require exact historical cache and isolate it
+        env:
+          HIT: ${{ steps.previous-long.outputs.cache-hit }}
+        run: |
+          test "$HIT" = true
+          mv data/cache "$RUNNER_TEMP/arena-measurement/previous-long"
+      - uses: actions/cache/restore@v4
+        id: previous-short
+        with:
+          path: data/cache
+          key: arena-data-${{ matrix.timeframe }}-short-47169288612
+      - name: Require exact historical cache and isolate it
+        env:
+          HIT: ${{ steps.previous-short.outputs.cache-hit }}
+        run: |
+          test "$HIT" = true
+          mv data/cache "$RUNNER_TEMP/arena-measurement/previous-short"
+      - uses: actions/cache/restore@v4
+        id: current-both
+        with:
+          path: data/cache
+          key: arena-data-${{ matrix.timeframe }}-both-47313901205
+      - name: Require exact historical cache and isolate it
+        env:
+          HIT: ${{ steps.current-both.outputs.cache-hit }}
+        run: |
+          test "$HIT" = true
+          mv data/cache "$RUNNER_TEMP/arena-measurement/current-both"
+      - uses: actions/cache/restore@v4
+        id: current-long
+        with:
+          path: data/cache
+          key: arena-data-${{ matrix.timeframe }}-long-47313901205
+      - name: Require exact historical cache and isolate it
+        env:
+          HIT: ${{ steps.current-long.outputs.cache-hit }}
+        run: |
+          test "$HIT" = true
+          mv data/cache "$RUNNER_TEMP/arena-measurement/current-long"
+      - uses: actions/cache/restore@v4
+        id: current-short
+        with:
+          path: data/cache
+          key: arena-data-${{ matrix.timeframe }}-short-47313901205
+      - name: Require exact historical cache and isolate it
+        env:
+          HIT: ${{ steps.current-short.outputs.cache-hit }}
+        run: |
+          test "$HIT" = true
+          mv data/cache "$RUNNER_TEMP/arena-measurement/current-short"
+      - name: Compare compressions with exact round trips
+        run: |
+          python3 -m scripts.arena_cache_delta "$RUNNER_TEMP/arena-measurement" "$RUNNER_TEMP/delta-measurement.json"
+          cat "$RUNNER_TEMP/delta-measurement.json"
