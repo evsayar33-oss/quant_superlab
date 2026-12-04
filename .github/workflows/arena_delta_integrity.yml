@@ -1,0 +1,227 @@
+name: Arena lossless delta integrity (NO TRADING)
+on:
+  push:
+    branches: [main, 'fix/research-capacity-*']
+    paths:
+      - '.github/actions/arena-delta-*/action.yml'
+      - '.github/actions/arena-disposable-*/action.yml'
+      - '.github/workflows/arena_delta_integrity.yml'
+      - 'scripts/arena_delta_store.py'
+      - 'scripts/arena_cache_delta.py'
+      - 'tests/test_arena*delta*.py'
+  pull_request:
+    paths:
+      - '.github/actions/arena-delta-*/action.yml'
+      - '.github/actions/arena-disposable-*/action.yml'
+      - '.github/workflows/arena_delta_integrity.yml'
+      - 'scripts/arena_delta_store.py'
+      - 'scripts/arena_cache_delta.py'
+      - 'tests/test_arena*delta*.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: arena-delta-integrity-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  integration:
+    if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Unit tests and isolated random fixture
+        run: |
+          python3 -m unittest discover -s tests -p 'test_arena*delta*.py' -v
+          mkdir -p data/cache
+          python3 - <<'PY'
+          import os,random
+          from pathlib import Path
+          r=random.Random(int(os.environ['GITHUB_RUN_ID']))
+          Path('data/cache/fixture.csv').write_bytes(r.randbytes(128*1024))
+          PY
+      - uses: ./.github/actions/arena-content-save
+        id: base
+        with: {scope: '4h-both', day: '19700102'}
+      - name: Capture verified base and change only a few bytes
+        env:
+          CONFIRMED: ${{ steps.base.outputs.confirmed }}
+          DIGEST: ${{ steps.base.outputs.digest }}
+        run: |
+          test "$CONFIRMED" = true
+          python3 -m scripts.arena_delta_store capture --scope 4h-both --day 19700102 --digest "$DIGEST"
+          printf 'changed' >> data/cache/fixture.csv
+      - uses: ./.github/actions/arena-delta-save
+        id: delta
+        with: {scope: '4h-long', day: '19700103'}
+      - name: Require actual smaller cache and isolate original files
+        env:
+          CONFIRMED: ${{ steps.delta.outputs.confirmed }}
+          BYTES: ${{ steps.delta.outputs.patch-bytes }}
+        run: |
+          test "$CONFIRMED" = true
+          test "$BYTES" -gt 0 && test "$BYTES" -lt 4096
+          mv data/cache "$RUNNER_TEMP/fixture-original"
+          mv data/arena-delta-payload "$RUNNER_TEMP/fixture-delta"
+          mv data/arena-delta-pointer "$RUNNER_TEMP/fixture-pointer"
+          mv data/arena-cache-pointer "$RUNNER_TEMP/fixture-full-pointer"
+      - uses: ./.github/actions/arena-disposable-restore
+        id: restored
+        with: {scope: '4h-long', timeframe: '4h', day: '19700103'}
+      - name: Check verified cross-direction restore and produce next daily generation
+        env:
+          VALID: ${{ steps.restored.outputs.valid }}
+          DIGEST: ${{ steps.restored.outputs.digest }}
+          EXPECTED: ${{ steps.delta.outputs.digest }}
+        run: |
+          test "$VALID" = true && test "$DIGEST" = "$EXPECTED"
+          cmp data/cache/fixture.csv "$RUNNER_TEMP/fixture-original/fixture.csv"
+          printf 'another change' >> data/cache/fixture.csv
+      - uses: ./.github/actions/arena-disposable-save
+        id: next
+        with: {scope: '4h-long', day: '19700104'}
+      - name: Require next publish and isolate originals before another exact restore
+        env:
+          CONFIRMED: ${{ steps.next.outputs.confirmed }}
+        run: |
+          test "$CONFIRMED" = true
+          mv data/cache "$RUNNER_TEMP/fixture-next"
+          mv data/arena-delta-payload "$RUNNER_TEMP/fixture-next-delta"
+          mv data/arena-delta-pointer "$RUNNER_TEMP/fixture-next-pointer"
+      - uses: ./.github/actions/arena-delta-restore
+        id: next-restored
+        with: {scope: '4h-long', day: '19700104'}
+      - name: Check second actual remote round trip
+        env:
+          VALID: ${{ steps.next-restored.outputs.valid }}
+          DAY: ${{ steps.next-restored.outputs.pointer-day }}
+        run: |
+          test "$VALID" = true && test "$DAY" = 19700104
+          cmp data/cache/fixture.csv "$RUNNER_TEMP/fixture-next/fixture.csv"
+      - name: Publish known full fallback for a separate scope
+        id: fallback-digest
+        run: |
+          python3 -m scripts.arena_content_cache prepare --scope 4h-short --day 19700102
+      - uses: ./.github/actions/arena-content-save
+        id: fallback
+        with: {scope: '4h-short', day: '19700102'}
+      - name: Create a valid pointer whose patch object is intentionally absent
+        id: broken
+        env:
+          CONFIRMED: ${{ steps.fallback.outputs.confirmed }}
+        run: |
+          test "$CONFIRMED" = true
+          python3 - <<'PY'
+          import json,os,hashlib
+          from pathlib import Path
+          from scripts.arena_delta_store import identity,atomic_json,emit
+          file=Path('data/arena-delta-pointer/pointer.json')
+          obj=json.loads(file.read_text());obj['scope']='4h-short';obj['day']='19700103'
+          obj['patch_sha']=hashlib.sha256(os.environ['GITHUB_RUN_ID'].encode()).hexdigest()
+          atomic_json(file,obj);emit(identity(obj))
+          PY
+      - uses: actions/cache/save@v4
+        with:
+          path: data/arena-delta-pointer
+          key: ${{ steps.broken.outputs.pointer_key }}
+      - name: Isolate known full fallback
+        run: |
+          mv data/cache "$RUNNER_TEMP/fallback-original"
+          mv data/arena-delta-pointer "$RUNNER_TEMP/broken-pointer"
+          mv data/arena-delta-payload "$RUNNER_TEMP/broken-payload"
+          mv data/arena-cache-pointer "$RUNNER_TEMP/fallback-pointer"
+      - uses: ./.github/actions/arena-disposable-restore
+        id: fallback-restored
+        with: {scope: '4h-short', timeframe: '4h', day: '19700103'}
+      - name: Prove missing patch falls back to original complete data
+        env:
+          VALID: ${{ steps.fallback-restored.outputs.valid }}
+          DIGEST: ${{ steps.fallback-restored.outputs.digest }}
+          EXPECTED: ${{ steps.fallback.outputs.digest }}
+        run: |
+          test "$VALID" = true && test "$DIGEST" = "$EXPECTED"
+          cmp data/cache/fixture.csv "$RUNNER_TEMP/fallback-original/fixture.csv"
+  migrate:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        timeframe: ['1d', '4h']
+        side: ['both', 'long', 'short']
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: UTC observation day
+        id: day
+        run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/arena-content-restore
+        id: target
+        with:
+          scope: ${{ matrix.timeframe }}-${{ matrix.side }}
+          timeframe: ${{ matrix.timeframe }}
+          day: ${{ steps.day.outputs.day }}
+      - name: Retain original same-scope target, never migrate broad legacy fallback
+        if: steps.target.outputs.valid == 'true'
+        run: |
+          mv data/cache "$RUNNER_TEMP/target"
+          mv data/arena-cache-pointer "$RUNNER_TEMP/target-pointer"
+      - uses: ./.github/actions/arena-content-restore
+        id: anchor
+        if: steps.target.outputs.valid == 'true'
+        with:
+          scope: ${{ matrix.timeframe }}-both
+          timeframe: ${{ matrix.timeframe }}
+          day: ${{ steps.day.outputs.day }}
+      - name: Use one verified timeframe anchor without changing target contents
+        id: capture
+        if: steps.target.outputs.valid == 'true' && steps.anchor.outputs.valid == 'true'
+        env:
+          TF: ${{ matrix.timeframe }}
+          ANCHOR_DAY: ${{ steps.anchor.outputs.pointer-day }}
+          TARGET_DAY: ${{ steps.target.outputs.pointer-day }}
+          DIGEST: ${{ steps.anchor.outputs.digest }}
+          TARGET_DIGEST: ${{ steps.target.outputs.digest }}
+        run: |
+          if [[ "$ANCHOR_DAY" > "$TARGET_DAY" ]]; then exit 0; fi
+          python3 -m scripts.arena_delta_store capture --scope "$TF-both" --day "$ANCHOR_DAY" --digest "$DIGEST"
+          mv data/cache "$RUNNER_TEMP/anchor"
+          mv "$RUNNER_TEMP/target" data/cache
+          python3 -m scripts.arena_content_cache verify --digest "$TARGET_DIGEST"
+      - uses: ./.github/actions/arena-delta-save
+        id: saved
+        if: steps.capture.outputs.captured == 'true' && steps.capture.outputs.valid == 'true'
+        with:
+          scope: ${{ matrix.timeframe }}-${{ matrix.side }}
+          day: ${{ steps.target.outputs.pointer-day }}
+      - name: Isolate local originals before actual remote restore
+        if: steps.saved.outputs.confirmed == 'true'
+        run: |
+          mv data/cache "$RUNNER_TEMP/original-cache"
+          if test -d data/arena-delta-payload; then mv data/arena-delta-payload "$RUNNER_TEMP/original-patch"; fi
+          mv data/arena-delta-pointer "$RUNNER_TEMP/original-delta-pointer"
+          mv data/arena-cache-pointer "$RUNNER_TEMP/original-full-pointer"
+      - uses: ./.github/actions/arena-delta-restore
+        id: restored
+        if: steps.saved.outputs.confirmed == 'true'
+        with:
+          scope: ${{ matrix.timeframe }}-${{ matrix.side }}
+          day: ${{ steps.target.outputs.pointer-day }}
+      - name: Report independent real snapshot proof or retain full cache
+        env:
+          CONFIRMED: ${{ steps.saved.outputs.confirmed }}
+          VALID: ${{ steps.restored.outputs.valid }}
+          DIGEST: ${{ steps.restored.outputs.digest }}
+          EXPECTED: ${{ steps.target.outputs.digest }}
+          BYTES: ${{ steps.saved.outputs.patch-bytes }}
+          SCOPE: ${{ matrix.timeframe }}-${{ matrix.side }}
+        run: |
+          if [[ "$CONFIRMED" != true ]]; then
+            echo "ARENA_DELTA_MIGRATION scope=$SCOPE status=FULL_RETAINED" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            test "$VALID" = true && test "$DIGEST" = "$EXPECTED"
+            echo "ARENA_DELTA_MIGRATION scope=$SCOPE status=ROUNDTRIP_VERIFIED digest=$DIGEST patch_bytes=$BYTES" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi

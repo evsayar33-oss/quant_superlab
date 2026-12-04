@@ -61,6 +61,9 @@ def test_arena_same_daily_key_for_restore_and_save_without_freshness_change():
     assert "steps.arena-cache.outputs.valid != 'true'" in text
     assert "steps.shared-save.outputs.confirmed != 'true'" in text
     assert 'bash scripts/commit_arena.sh' in text
+    assert 'uses: ./.github/actions/arena-disposable-restore' in text
+    assert 'uses: ./.github/actions/arena-disposable-save' in text
+    assert text.index('bash scripts/commit_arena.sh') < text.index('uses: ./.github/actions/arena-disposable-save')
 
 
 def test_two_day_utc_generation_never_changes_market_freshness():

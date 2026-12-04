@@ -83,6 +83,14 @@ class GuardianTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             guardian.cache_inventory(rows + rows[:1], 190)
 
+    def test_delta_payload_and_pointer_are_measured_separately(self):
+        rows=[{'id':1,'key':'arena-delta-v2-1d-'+'a'*64,'size_in_bytes':100},
+              {'id':2,'key':'arena-delta-pointer-v2-1d-long-20261204-'+'b'*64,'size_in_bytes':300}]
+        result=guardian.cache_inventory(rows,400)
+        self.assertEqual(result['status'],'MATCHED')
+        self.assertEqual(result['families']['arena-delta-v2'],{'bytes':100,'count':1})
+        self.assertEqual(result['families']['arena-delta-pointer-v2'],{'bytes':300,'count':1})
+
     def test_resource_samples_are_constant_size_and_keep_minima(self):
         value = {'memory_total':100, 'memory_available':60, 'disk_total':1000, 'disk_free':900}
         previous = probe.accumulate({}, value)

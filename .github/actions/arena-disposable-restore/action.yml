@@ -1,0 +1,55 @@
+name: Restore Arena delta with complete-cache fallback
+inputs:
+  scope: {description: Independent timeframe and direction, required: true}
+  timeframe: {description: Timeframe for original fallback, required: true}
+  day: {description: UTC day, required: true}
+outputs:
+  valid: {description: Verified recovered or complete cache, value: '${{ steps.result.outputs.valid }}'}
+  pointer-day: {description: Verified scope day, value: '${{ steps.result.outputs.day }}'}
+  digest: {description: Verified cache digest, value: '${{ steps.result.outputs.digest }}'}
+  legacy-key: {description: Legacy matched cache key, value: '${{ steps.full.outputs.legacy-key }}'}
+  legacy-hit: {description: Exact current-day legacy hit, value: '${{ steps.full.outputs.legacy-hit }}'}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/arena-delta-restore
+      id: delta
+      continue-on-error: true
+      with:
+        scope: ${{ inputs.scope }}
+        day: ${{ inputs.day }}
+    - if: steps.delta.outcome == 'failure'
+      shell: bash
+      run: python3 -m scripts.arena_delta_store reset
+    - uses: ./.github/actions/arena-content-restore
+      id: full
+      if: steps.delta.outputs.valid != 'true'
+      with:
+        scope: ${{ inputs.scope }}
+        timeframe: ${{ inputs.timeframe }}
+        day: ${{ inputs.day }}
+    - if: steps.delta.outputs.valid != 'true' && steps.full.outputs.valid == 'true'
+      shell: bash
+      continue-on-error: true
+      env:
+        SCOPE: ${{ inputs.scope }}
+        BASE_DAY: ${{ steps.full.outputs.pointer-day }}
+        DIGEST: ${{ steps.full.outputs.digest }}
+      run: python3 -m scripts.arena_delta_store capture --scope "$SCOPE" --day "$BASE_DAY" --digest "$DIGEST"
+    - id: result
+      shell: bash
+      env:
+        DELTA: ${{ steps.delta.outputs.valid }}
+        DELTA_DAY: ${{ steps.delta.outputs.pointer-day }}
+        DELTA_DIGEST: ${{ steps.delta.outputs.digest }}
+        FULL: ${{ steps.full.outputs.valid }}
+        FULL_DAY: ${{ steps.full.outputs.pointer-day }}
+        FULL_DIGEST: ${{ steps.full.outputs.digest }}
+      run: |
+        if [[ "$DELTA" == true ]]; then
+          printf 'valid=true\nday=%s\ndigest=%s\n' "$DELTA_DAY" "$DELTA_DIGEST" >> "$GITHUB_OUTPUT"
+        elif [[ "$FULL" == true ]]; then
+          printf 'valid=true\nday=%s\ndigest=%s\n' "$FULL_DAY" "$FULL_DIGEST" >> "$GITHUB_OUTPUT"
+        else
+          echo 'valid=false' >> "$GITHUB_OUTPUT"
+        fi

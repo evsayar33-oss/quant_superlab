@@ -1,0 +1,72 @@
+name: Restore verified lossless Arena delta
+inputs:
+  scope: {description: Independent timeframe and direction, required: true}
+  day: {description: UTC day, required: true}
+outputs:
+  valid: {description: Exact recovered cache verified, value: '${{ steps.rebuild.outputs.valid }}'}
+  pointer-day: {description: Verified scope day, value: '${{ steps.rebuild.outputs.day }}'}
+  digest: {description: Verified scope digest, value: '${{ steps.rebuild.outputs.digest }}'}
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@v4
+      id: pointer
+      continue-on-error: true
+      with:
+        path: data/arena-delta-pointer
+        key: arena-delta-pointer-v2-${{ inputs.scope }}-${{ inputs.day }}
+        restore-keys: |
+          arena-delta-pointer-v2-${{ inputs.scope }}-${{ inputs.day }}-
+          arena-delta-pointer-v2-${{ inputs.scope }}-
+    - id: read
+      shell: bash
+      env:
+        MATCHED: ${{ steps.pointer.outputs.cache-matched-key }}
+        SCOPE: ${{ inputs.scope }}
+        DAY: ${{ inputs.day }}
+      run: python3 -m scripts.arena_delta_store read --scope "$SCOPE" --day "$DAY" --matched "$MATCHED"
+    - uses: actions/cache/restore@v4
+      id: latest-full-pointer
+      if: steps.read.outputs.base_key != ''
+      continue-on-error: true
+      with:
+        path: data/arena-cache-pointer
+        key: arena-pointer-v1-${{ inputs.scope }}-${{ inputs.day }}
+        restore-keys: |
+          arena-pointer-v1-${{ inputs.scope }}-${{ inputs.day }}-
+          arena-pointer-v1-${{ inputs.scope }}-
+    - id: priority
+      if: steps.read.outputs.base_key != ''
+      shell: bash
+      env:
+        MATCHED: ${{ steps.latest-full-pointer.outputs.cache-matched-key }}
+        SCOPE: ${{ inputs.scope }}
+        DAY: ${{ inputs.day }}
+        DELTA_DAY: ${{ steps.read.outputs.day }}
+        DELTA_DIGEST: ${{ steps.read.outputs.digest }}
+      run: python3 -m scripts.arena_delta_store prefer --scope "$SCOPE" --day "$DAY" --matched "$MATCHED" --delta-day "$DELTA_DAY" --delta-digest "$DELTA_DIGEST"
+    - uses: actions/cache/restore@v4
+      id: base
+      if: steps.read.outputs.base_key != '' && steps.priority.outputs.use_delta == 'true'
+      continue-on-error: true
+      with:
+        path: data/cache
+        key: ${{ steps.read.outputs.base_key }}
+    - uses: actions/cache/restore@v4
+      id: patch
+      if: steps.base.outputs.cache-hit == 'true' && steps.read.outputs.key != ''
+      continue-on-error: true
+      with:
+        path: data/arena-delta-payload
+        key: ${{ steps.read.outputs.key }}
+    - id: rebuild
+      if: steps.base.outputs.cache-hit == 'true' && (steps.read.outputs.patch_bytes == '0' || steps.patch.outputs.cache-hit == 'true')
+      shell: bash
+      env:
+        MATCHED: ${{ steps.pointer.outputs.cache-matched-key }}
+        SCOPE: ${{ inputs.scope }}
+        DAY: ${{ inputs.day }}
+      run: python3 -m scripts.arena_delta_store reconstruct --scope "$SCOPE" --day "$DAY" --matched "$MATCHED"
+    - if: steps.priority.outputs.use_delta == 'true' && steps.rebuild.outputs.valid != 'true'
+      shell: bash
+      run: python3 -m scripts.arena_delta_store reset
