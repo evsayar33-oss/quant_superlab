@@ -52,11 +52,15 @@ jobs:
           python -m unittest discover -s tests -p test_full_grid_coverage_audit.py -v
           python -m unittest discover -s tests -p test_factor_expansion.py -v
           python -m unittest discover -s tests -p test_native_challenger_grid.py -v
+      - name: Choose daily disposable cache generation (UTC)
+        if: github.event_name != 'pull_request'
+        id: cache-day
+        run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         if: github.event_name != 'pull_request'
         with:
           path: data/cache
-          key: full-grid-candles-${{ github.run_id }}
+          key: full-grid-candles-${{ steps.cache-day.outputs.day }}
           restore-keys: full-grid-candles-
       - name: Restore independent evidence branch
         if: github.event_name != 'pull_request'

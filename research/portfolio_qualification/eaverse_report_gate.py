@@ -101,8 +101,16 @@ def review_cohort(cohort, *, with_robustness=False):
         raise ValueError("COHORT_SELECTION_MISMATCH")
     pbo=eaverse_bridge.reproduce_pbo(values)
     dsr=eaverse_bridge.reproduce_dsr(values,selected,train,cohort["trial_count"])
+    pbo_roundoff=None
     if (None if pbo is None else pbo["pbo"])!=cohort["pbo"]:
-        raise ValueError("COHORT_PBO_MISMATCH")
+        if pbo is None or cohort["pbo"] is None:
+            raise ValueError("COHORT_PBO_MISMATCH")
+        try:
+            pbo_roundoff=eaverse_bridge.diagnose_legacy_pbo_roundoff(values,cohort["pbo"])
+        except ImportError as exc:
+            raise ValueError("COHORT_PBO_MISMATCH_NUMERICAL_RUNTIME_UNAVAILABLE") from exc
+        if pbo_roundoff['independent_python_pbo']!=pbo['pbo']:
+            raise ValueError('COHORT_PBO_MISMATCH')
     if (dsr is None)!=(cohort["dsr"] is None) or (dsr is not None and abs(dsr-cohort["dsr"])>1e-6):
         raise ValueError("COHORT_DSR_MISMATCH")
     passport={"source_repository":eaverse_coverage.REPO,"hypothesis_id":cohort["selected_id"],
@@ -111,7 +119,7 @@ def review_cohort(cohort, *, with_robustness=False):
               "benchmark":"cash only; not independently matched","read_only_research":True}
     from . import robustness
     diagnostics=robustness.review(values[train:],selected,panel["sha256"]) if with_robustness else None
-    return {"pbo":pbo,"dsr":dsr,"robustness":diagnostics,"gate":gate.review(passport),"independent_arithmetic":True,
+    return {"pbo":pbo,"pbo_numerical_diagnostic":pbo_roundoff,"dsr":dsr,"robustness":diagnostics,"gate":gate.review(passport),"independent_arithmetic":True,
             "central_lab_accept":False,"paper_approved":False,"live_allowed":False}
 
 def main():

@@ -60,13 +60,17 @@ jobs:
         with: {python-version: '3.11', cache: pip}
       - if: steps.ready.outputs.go == 'true'
         run: pip install -r requirements.txt
+      - name: Choose daily disposable cache generation (UTC)
+        if: steps.ready.outputs.go == 'true'
+        id: cache-day
+        run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - name: Restore Arena data cache
         if: steps.ready.outputs.go == 'true'
         id: arena-cache
         uses: actions/cache/restore@v4
         with:
           path: data/cache
-          key: arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-${{ github.run_id }}
+          key: arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-${{ steps.cache-day.outputs.day }}
           restore-keys: |
             arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-
             arena-data-${{ matrix.timeframe }}-
@@ -116,7 +120,7 @@ jobs:
         continue-on-error: true
         with:
           path: data/cache
-          key: arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-${{ github.run_id }}
+          key: arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-${{ steps.cache-day.outputs.day }}
 
   package-site:
     needs: arena
