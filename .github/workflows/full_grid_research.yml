@@ -8,6 +8,8 @@ on:
     paths:
       - 'lab/research_cycle.py'
       - 'tests/test_research_cycle.py'
+      - 'scripts/arena_cache_snapshot.py'
+      - 'tests/test_arena_cache_snapshot.py'
       - 'lab/full_grid.py'
       - 'lab/factor_expansion.py'
       - 'lab/native_challenger_grid.py'
@@ -23,6 +25,8 @@ on:
     paths:
       - 'lab/research_cycle.py'
       - 'tests/test_research_cycle.py'
+      - 'scripts/arena_cache_snapshot.py'
+      - 'tests/test_arena_cache_snapshot.py'
       - 'lab/full_grid.py'
       - 'lab/factor_expansion.py'
       - 'lab/native_challenger_grid.py'
@@ -57,16 +61,22 @@ jobs:
           python -m unittest discover -s tests -p test_factor_expansion.py -v
           python -m unittest discover -s tests -p test_native_challenger_grid.py -v
           python -m unittest discover -s tests -p test_research_cycle.py -v
-      - name: Choose daily disposable cache generation (UTC)
+      - name: Choose bounded two-day disposable cache generation (UTC)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         id: cache-day
-        run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+        run: echo "day=$(python3 scripts/arena_cache_snapshot.py generation --days 2)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: grid-cache
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: data/cache
           key: full-grid-candles-${{ steps.cache-day.outputs.day }}
           restore-keys: full-grid-candles-
+      - name: Fingerprint restored disposable cache before fresh acquisition
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.grid-cache.outputs.cache-matched-key != '' && steps.grid-cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python3 scripts/arena_cache_snapshot.py capture "$RUNNER_TEMP/grid-cache-before"
       - name: Restore independent evidence branch
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: bash
@@ -139,3 +149,19 @@ jobs:
             git -C "$GRID_STATE" commit -m 'research(full-grid): append native evidence [skip ci]'
             git -C "$GRID_STATE" push origin HEAD:refs/heads/research/full-grid-evidence
           fi
+      - name: Compare disposable cache after immutable evidence was persisted
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.grid-cache.outputs.cache-hit != 'true'
+        id: grid-cache-compare
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          RESTORED_KEY: ${{ steps.grid-cache.outputs.cache-matched-key }}
+          ARENA_CACHE_SCOPE: full-grid-candles-
+        run: python3 scripts/arena_cache_snapshot.py compare "$RUNNER_TEMP/grid-cache-before"
+      - name: Save at most one changed disposable generation per two UTC days
+        if: success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.grid-cache.outputs.cache-hit != 'true' && steps.grid-cache-compare.outputs.redundant != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: data/cache
+          key: full-grid-candles-${{ steps.cache-day.outputs.day }}

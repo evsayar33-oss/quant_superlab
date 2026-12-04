@@ -1,4 +1,4 @@
-"""Fingerprint disposable Arena cache contents without changing any files.
+"""Fingerprint disposable market-data cache contents without changing files.
 
 Arena and the current workflows restoring its prefix refresh with
 LAB_CACHE_HOURS=0. Cache mtimes are not input data for these readers.
@@ -11,6 +11,19 @@ import os
 from pathlib import Path
 import re
 import stat
+from datetime import datetime, timedelta, timezone
+
+
+def generation(now=None, days=1):
+    """UTC-aligned immutable cache generation, never a data freshness window."""
+    if days not in (1, 2):
+        raise ValueError("unsupported cache generation cadence")
+    now = datetime.now(timezone.utc) if now is None else now
+    if now.tzinfo is None:
+        raise ValueError("timezone-aware UTC clock required")
+    day = now.astimezone(timezone.utc).date()
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc).date()
+    return (day - timedelta(days=(day - epoch).days % days)).strftime("%Y%m%d")
 
 
 def fingerprint(root):
@@ -51,22 +64,28 @@ def redundant(root, baseline, matched_key, scope):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("phase", choices=("capture", "compare"))
-    parser.add_argument("baseline", type=Path)
+    parser.add_argument("phase", choices=("capture", "compare", "generation"))
+    parser.add_argument("baseline", type=Path, nargs="?")
     parser.add_argument("--root", type=Path, default=Path("data/cache"))
+    parser.add_argument("--days", type=int, default=1)
     args = parser.parse_args()
+    if args.phase == "generation":
+        print(generation(days=args.days))
+        return
+    if args.baseline is None:
+        parser.error("cache comparison requires baseline path")
     if args.phase == "capture":
         try:
             args.baseline.write_text(fingerprint(args.root) + "\n")
         except (OSError, ValueError) as exc:
-            print(f"Arena cache comparison unavailable: {type(exc).__name__}")
+            print(f"Market-data cache comparison unavailable: {type(exc).__name__}")
     else:
         same = redundant(args.root, args.baseline, os.environ.get("RESTORED_KEY", ""),
                          os.environ["ARENA_CACHE_SCOPE"])
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
             out.write(f"redundant={str(same).lower()}\n")
-        print("Arena cache unchanged; reusing restored snapshot" if same
-              else "Arena cache changed or not comparable; retaining normal save")
+        print("Market-data cache unchanged; reusing restored snapshot" if same
+              else "Market-data cache changed or not comparable; retaining normal save")
 
 
 if __name__ == "__main__":

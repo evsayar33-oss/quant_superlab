@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -198,6 +199,37 @@ def threshold_alerts(metrics, policy, previous, now):
     return alerts
 
 
+def cache_inventory(caches, measured_bytes):
+    """Bounded family-level attribution; never delete or expose arbitrary keys.
+
+    Metadata size equality is not proof of byte-identical data. The inventory
+    measures where disposable space went, not which research may be removed.
+    """
+    families = ("full-grid-candles", "arena-data", "setup-python", "watch-data",
+                "assetbook-data", "core-data", "mega2-data", "xsec-data", "scan",
+                "synthesis-data", "data")
+    groups = {}
+    ids = set()
+    for item in caches:
+        uid, size, key = item["id"], item["size_in_bytes"], item["key"]
+        if type(uid) is not int or uid in ids or type(size) is not int or size < 0 or not isinstance(key, str):
+            raise ValueError("Invalid or duplicated cache metadata")
+        ids.add(uid)
+        family = next((f for f in families if key.startswith(f + "-")), "other")
+        if family == "arena-data":
+            match = re.fullmatch(r"arena-data-(1d|4h)-(both|long|short)-[0-9]+", key)
+            if match:
+                family += "-" + match[1] + "-" + match[2]
+        group = groups.setdefault(family, {"bytes": 0, "count": 0})
+        group["bytes"] += size
+        group["count"] += 1
+    total = sum(g["bytes"] for g in groups.values())
+    return {"listed_bytes": total, "listed_count": len(ids),
+            "usage_bytes": measured_bytes, "difference_bytes": measured_bytes - total,
+            "status": "MATCHED" if total == measured_bytes else "MEASUREMENTS_DIFFER",
+            "families": dict(sorted(groups.items()))}
+
+
 def audit(repo, apply=False, archive=True):
     now = datetime.now(timezone.utc)
     start = time.monotonic()
@@ -223,6 +255,8 @@ def audit(repo, apply=False, archive=True):
             value = operation()
             if label == "cache":
                 metrics["cache_bytes"] = value["active_caches_size_in_bytes"]
+                report["cache_inventory"] = cache_inventory(
+                    paged(f"repos/{repo}/actions/caches", "actions_caches"), metrics["cache_bytes"])
             elif label == "artifacts":
                 active = [a for a in value if not a["expired"]]
                 metrics["artifact_bytes"] = sum(a["size_in_bytes"] for a in active)

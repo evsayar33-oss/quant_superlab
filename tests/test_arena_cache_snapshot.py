@@ -1,7 +1,8 @@
 import os
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 
-from scripts.arena_cache_snapshot import fingerprint, redundant
+from scripts.arena_cache_snapshot import fingerprint, redundant, generation
 
 
 def test_identical_rewrite_skips_only_same_scope(tmp_path):
@@ -59,3 +60,25 @@ def test_arena_same_daily_key_for_restore_and_save_without_freshness_change():
     assert "LAB_CACHE_HOURS: '0'" in text
     assert "steps.arena-cache.outputs.cache-hit != 'true'" in text
     assert 'bash scripts/commit_arena.sh' in text
+
+
+def test_two_day_utc_generation_never_changes_market_freshness():
+    t = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    assert generation(t, 2) == generation(t + timedelta(hours=47), 2) == '19700101'
+    assert generation(t + timedelta(hours=48), 2) == '19700103'
+    assert len({generation(t + timedelta(days=d), 2) for d in range(14)}) == 7
+    assert generation(t + timedelta(days=1), 1) == '19700102'
+    assert generation(t.astimezone(timezone(timedelta(hours=2))), 2) == '19700101'
+
+
+def test_grid_cache_write_only_after_evidence_and_never_replaces_fresh_fetch():
+    text = (Path(__file__).resolve().parents[1] / '.github/workflows/full_grid_research.yml').read_text()
+    key = 'key: full-grid-candles-${{ steps.cache-day.outputs.day }}'
+    assert text.count(key) == 2
+    assert 'generation --days 2' in text
+    assert 'restore-keys: full-grid-candles-' in text
+    assert "LAB_CACHE_HOURS: '0'" in text
+    assert text.index('Fingerprint restored disposable cache') < text.index('Advance all independent engines')
+    assert text.index('Persist research evidence only') < text.index('Compare disposable cache') < text.index('actions/cache/save@v4')
+    assert "steps.grid-cache-compare.outputs.redundant != 'true'" in text
+    assert "steps.grid-cache.outputs.cache-hit != 'true'" in text

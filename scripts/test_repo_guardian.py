@@ -63,6 +63,22 @@ class GuardianTests(unittest.TestCase):
         self.assertTrue(guardian.threshold_alerts({'bytes': 95}, {'bytes':100}, previous, now))
         self.assertFalse(guardian.threshold_alerts({'bytes':5}, {'bytes':100}, previous, now))
 
+    def test_inventory_measures_cache_families_without_revealing_keys(self):
+        rows = [dict(id=i, key=k, size_in_bytes=s) for i, k, s in (
+            (1, 'arena-data-1d-long-20261204', 20), (2, 'arena-data-1d-long-20261203', 20),
+            (3, 'arena-data-4h-short-20261204', 30), (4, 'full-grid-candles-20261204', 40),
+            (5, 'setup-python-Linux-x64-foo', 50), (6, 'unrecognized-value', 10))]
+        result = guardian.cache_inventory(rows, 170)
+        self.assertEqual(result['status'], 'MATCHED')
+        self.assertEqual(result['families']['arena-data-1d-long'], {'bytes': 40, 'count': 2})
+        self.assertEqual(result['families']['full-grid-candles'], {'bytes': 40, 'count': 1})
+        self.assertEqual(result['families']['other'], {'bytes': 10, 'count': 1})
+        self.assertNotIn('unrecognized-value', json.dumps(result))
+        self.assertEqual(guardian.cache_inventory(rows, 175)['difference_bytes'], 5)
+        self.assertEqual(guardian.cache_inventory(rows, 175)['status'], 'MEASUREMENTS_DIFFER')
+        with self.assertRaises(ValueError):
+            guardian.cache_inventory(rows + rows[:1], 190)
+
     def test_resource_samples_are_constant_size_and_keep_minima(self):
         value = {'memory_total':100, 'memory_available':60, 'disk_total':1000, 'disk_free':900}
         previous = probe.accumulate({}, value)
