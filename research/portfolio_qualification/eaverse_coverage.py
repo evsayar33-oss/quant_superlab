@@ -9,6 +9,9 @@ import math
 import os
 import re
 import sqlite3
+import shutil
+import subprocess
+from contextlib import contextmanager
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -18,8 +21,9 @@ from . import gate
 
 REPO = "evsayar33-oss/eaverse"
 SCHEMA = "QS.eaverse.research_receipt.v2"
-LIMIT = 768 * 1024 * 1024
-NAME = re.compile(r"state-(\d{20})-([0-9a-f]{64})\.sqlite\.gz")
+GIB = 1024 ** 3
+MAX_RELEASE_ASSET_BYTES = 2 * GIB - 1
+NAME = re.compile(r"state-(\d{20})-([0-9a-f]{64})\.sqlite\.(gz|zst)")
 
 
 def digest(value):
@@ -60,6 +64,7 @@ def audit_record(row, kind="technical"):
 def inspect_db(path):
     counts, errors = Counter(), []
     cohort_diagnostics=[]
+    tie_diagnostics=[]
     rank_ledger={"status":"not_in_checkpoint","lanes":[]}
     with sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True) as db:
         db.row_factory = sqlite3.Row
@@ -100,7 +105,11 @@ def inspect_db(path):
                         cohort_diagnostics.append({"id":cohort["selected_id"],"diagnostic":receipt["robustness"]})
                     else:
                         counts["cohort_resampling_deferred"]+=1
-                    counts["cohorts_reproduced"]+=1
+                    if receipt.get('pbo_numerical_diagnostic'):
+                        counts['cohort_pbo_numerical_tie_sensitive']+=1
+                        tie_diagnostics.append({'id':cohort['selected_id'],**receipt['pbo_numerical_diagnostic']})
+                    else:
+                        counts['cohorts_reproduced']+=1
                     counts["cohort_pbo_available"]+=int(receipt["pbo"] is not None)
                     counts["cohort_dsr_available"]+=int(receipt["dsr"] is not None)
                     forward=json.loads(row[1])
@@ -116,11 +125,80 @@ def inspect_db(path):
                     if len(errors)<50:
                         errors.append({"id":cohort.get("selected_id"),"error":str(exc)})
     return {"schema": SCHEMA, "counts": dict(counts), "errors": errors,
-            "rank_ledger":rank_ledger,"cohort_resampling":cohort_diagnostics,
+            "rank_ledger":rank_ledger,"cohort_resampling":cohort_diagnostics,"cohort_pbo_numerical_diagnostics":tie_diagnostics,
             "central_lab_accept": False, "paper_approved": False, "live_allowed": False}
 
 
+def available_bytes(path):
+    """Use measured runner disk, not a fixed raw checkpoint limit.
+
+    Keep at least 1 GiB or ten percent of the device free for audit tools.
+    Re-measure after download so compressed and raw files fit together.
+    """
+    usage = shutil.disk_usage(Path(path).parent)
+    return max(0, usage.free - max(GIB, usage.total // 10))
+
+
+def copy_bounded(source, target, limit, error, *, hasher=None):
+    size = 0
+    while chunk := source.read(1024 * 1024):
+        if size + len(chunk) > limit:
+            raise ValueError(error)
+        target.write(chunk)
+        if hasher is not None:
+            hasher.update(chunk)
+        size += len(chunk)
+    return size
+
+
+@contextmanager
+def checkpoint_stream(archive):
+    if Path(archive).suffix == '.gz':
+        with gzip.open(archive, 'rb') as stream:
+            yield stream
+        return
+    if Path(archive).suffix != '.zst':
+        raise ValueError('SOURCE_CHECKPOINT_FORMAT')
+    # zstd's bounded 128 MiB window, no shell or unbounded in-memory read.
+    with subprocess.Popen(['zstd', '-q', '-d', '-c', '--long=27', str(archive)],
+                          stdout=subprocess.PIPE) as proc:
+        try:
+            yield proc.stdout
+            if proc.wait() != 0:
+                raise ValueError('SOURCE_ZSTD_DECODE_FAILED')
+        finally:
+            if proc.poll() is None:
+                proc.terminate(); proc.wait()
+
+
+def expand_verified(archive, out, expected):
+    """Verify source bytes and SQLite integrity before exposing any database."""
+    archive, out = Path(archive), Path(out)
+    if out.exists():
+        raise FileExistsError(out)
+    if archive.stat().st_size > MAX_RELEASE_ASSET_BYTES:
+        raise ValueError("SOURCE_COMPRESSED_LIMIT")
+    with archive.open('rb') as f:
+        actual = hashlib.file_digest(f, 'sha256').hexdigest()
+    if actual != expected:
+        raise ValueError("SOURCE_CHECKPOINT_HASH_MISMATCH")
+    budget = available_bytes(out)
+    temp = out.with_name(out.name + '.partial')
+    try:
+        with checkpoint_stream(archive) as stream, temp.open('xb') as f:
+            copy_bounded(stream, f, budget, 'SOURCE_EXPANDED_DISK_CAPACITY')
+        with sqlite3.connect(temp.resolve().as_uri() + '?mode=ro', uri=True) as db:
+            if db.execute('PRAGMA quick_check').fetchone()[0] != 'ok':
+                raise ValueError('SOURCE_SQLITE_INTEGRITY')
+        temp.replace(out)
+    finally:
+        # Temporary local scratch only; never remove a remote checkpoint.
+        temp.unlink(missing_ok=True)
+    return actual
+
+
 def fetch_checkpoint(out):
+    out = Path(out)
     url = f"https://api.github.com/repos/{REPO}/releases/tags/research-state-v1"
     headers = {"User-Agent": "quant-superlab-coverage-audit", "Accept": "application/vnd.github+json"}
     if os.getenv("GH_TOKEN"):
@@ -132,22 +210,17 @@ def fetch_checkpoint(out):
         raise ValueError("NO_SOURCE_CHECKPOINT")
     asset = assets[-1]
     expected = NAME.fullmatch(asset["name"]).group(2)
-    h = hashlib.sha256()
-    archive = out.with_suffix(".gz")
-    with urlopen(Request(f"https://github.com/{REPO}/releases/download/research-state-v1/{asset['name']}", headers={"User-Agent": "quant-superlab"}), timeout=60) as response, archive.open("wb") as f:
-        while chunk := response.read(1024*1024):
-            if f.tell() + len(chunk) > LIMIT:
-                raise ValueError("SOURCE_COMPRESSED_LIMIT")
-            h.update(chunk)
-            f.write(chunk)
-    if h.hexdigest() != expected:
-        raise ValueError("SOURCE_CHECKPOINT_HASH_MISMATCH")
-    with gzip.open(archive, "rb") as stream, out.open("wb") as f:
-        while chunk := stream.read(1024*1024):
-            if f.tell() + len(chunk) > LIMIT:
-                raise ValueError("SOURCE_EXPANDED_LIMIT")
-            f.write(chunk)
-    return expected
+    limit = min(MAX_RELEASE_ASSET_BYTES, available_bytes(out))
+    size = asset.get('size')
+    if type(size) is not int or not 0 < size <= limit:
+        raise ValueError('SOURCE_COMPRESSED_DISK_CAPACITY')
+    # The archive is temporary, not another permanent copy of the Eaverse ledger.
+    with tempfile.TemporaryDirectory(dir=out.parent) as directory:
+        archive = Path(directory) / ('source.sqlite.' + NAME.fullmatch(asset['name']).group(3))
+        with urlopen(Request(f"https://github.com/{REPO}/releases/download/research-state-v1/{asset['name']}", headers={"User-Agent": "quant-superlab"}), timeout=60) as response, archive.open('xb') as f:
+            if copy_bounded(response, f, size, 'SOURCE_COMPRESSED_SIZE_MISMATCH') != size:
+                raise ValueError('SOURCE_COMPRESSED_SIZE_MISMATCH')
+        return expand_verified(archive, out, expected)
 
 
 def main():

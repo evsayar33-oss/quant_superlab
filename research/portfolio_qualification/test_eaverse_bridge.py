@@ -118,3 +118,18 @@ class BridgeTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+class HistoricalFloatingPointDiagnostics(unittest.TestCase):
+    def test_near_ties_reproduce_source_not_tampered_value(self):
+        import numpy as np
+        rng=np.random.default_rng(0)
+        x=rng.normal(-.002,.01,64);y=rng.normal(.001,.01,64);z=rng.normal(0,.01,64)
+        panel=np.column_stack([x,x*.1,x*3,y,z]).tolist()
+        report=bridge.diagnose_legacy_pbo_roundoff(panel,.4)
+        self.assertEqual(report['partitions'],70)
+        self.assertGreater(report['tie_sensitive_disagreeing_partitions'],0)
+        self.assertFalse(report['independent_exact_match'])
+        self.assertFalse(report['paper_approved'])
+        with self.assertRaisesRegex(ValueError,'COHORT_PBO_MISMATCH'):
+            bridge.diagnose_legacy_pbo_roundoff(panel,.99)

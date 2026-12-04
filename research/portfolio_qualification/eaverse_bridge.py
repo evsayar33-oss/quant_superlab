@@ -114,6 +114,56 @@ def reproduce_pbo(panel, blocks=8):
             "nonflat_variants":len(eligible)}
 
 
+def diagnose_legacy_pbo_roundoff(panel, reported, blocks=8):
+    """Reproduce the legacy axis-reduction convention, while keeping the
+    independently computed Python result separate. Never accept a mismatch
+    unless every disagreeing rank comparison is a numerical near-tie.
+    """
+    import numpy as np
+    a=np.asarray(panel,dtype=float)
+    eligible=np.flatnonzero(np.std(a,axis=0)>1e-12)
+    pure_eligible=[col for col in range(a.shape[1]) if max(a[:,col])!=min(a[:,col])]
+    if eligible.tolist()!=pure_eligible or len(eligible)<2:
+        raise ValueError('COHORT_PBO_MISMATCH')
+    a=a[:,eligible]
+    chunks=np.array_split(np.arange(len(a)),blocks)
+    numpy_below=python_below=partitions=tie_disagreements=0
+    def vector_sharpe(x):
+        mean=x.mean(axis=0);sd=x.std(axis=0,ddof=1)
+        return np.divide(mean,sd,out=np.full(x.shape[1],-np.inf),where=np.isfinite(sd)&(sd>1e-12))
+    def close(x,y):
+        return x==y or (math.isfinite(x) and math.isfinite(y) and math.isclose(x,y,rel_tol=1e-12,abs_tol=1e-12))
+    def relation(x,y):
+        return -1 if x<y else 1 if x>y else 0
+    for subset in itertools.combinations(range(blocks),blocks//2):
+        train=np.concatenate([chunks[j] for j in subset]);test=np.concatenate([chunks[j] for j in range(blocks) if j not in subset])
+        nt=vector_sharpe(a[train]);pt=[_sharpe(a[train,j].tolist()) for j in range(a.shape[1])]
+        nw=int(np.argmax(nt));pw=max(range(len(pt)),key=lambda j:pt[j])
+        nr=vector_sharpe(a[test]);pr=[_sharpe(a[test,j].tolist()) for j in range(a.shape[1])]
+        nbelow=(sum(x<nr[nw] for x in nr)+.5*sum(x==nr[nw] for x in nr))/len(nr)<.5
+        pbelow=(sum(x<pr[pw] for x in pr)+.5*sum(x==pr[pw] for x in pr))/len(pr)<.5
+        if nbelow!=pbelow:
+            if nw!=pw and not (close(nt[nw],nt[pw]) and close(pt[nw],pt[pw])):
+                raise ValueError('COHORT_PBO_MISMATCH')
+            if nw==pw:
+                changed=0
+                for x,y in zip(nr,pr):
+                    if relation(x,nr[nw])!=relation(y,pr[pw]):
+                        if not (close(x,nr[nw]) and close(y,pr[pw])):
+                            raise ValueError('COHORT_PBO_MISMATCH')
+                        changed+=1
+                if not changed:raise ValueError('COHORT_PBO_MISMATCH')
+            tie_disagreements+=1
+        numpy_below+=int(nbelow);python_below+=int(pbelow);partitions+=1
+    source=round(numpy_below/partitions,6);independent=round(python_below/partitions,6)
+    if source!=reported or not tie_disagreements:
+        raise ValueError('COHORT_PBO_MISMATCH')
+    return {'status':'LEGACY_NUMERICAL_TIE_SENSITIVE_REVIEW_ONLY','reported_pbo':reported,
+            'source_convention_reproduced_pbo':source,'independent_python_pbo':independent,
+            'partitions':partitions,'tie_sensitive_disagreeing_partitions':tie_disagreements,
+            'paper_approved':False,'live_allowed':False,'independent_exact_match':False}
+
+
 def reproduce_dsr(values, selected, train_count, trial_count=256):
     """Independent DSR reproduction from source's aligned weekly return panel."""
     training=values[:train_count]
