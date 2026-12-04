@@ -67,15 +67,19 @@ class GuardianTests(unittest.TestCase):
         rows = [dict(id=i, key=k, size_in_bytes=s) for i, k, s in (
             (1, 'arena-data-1d-long-20261204', 20), (2, 'arena-data-1d-long-20261203', 20),
             (3, 'arena-data-4h-short-20261204', 30), (4, 'full-grid-candles-20261204', 40),
-            (5, 'setup-python-Linux-x64-foo', 50), (6, 'unrecognized-value', 10))]
-        result = guardian.cache_inventory(rows, 170)
+            (5, 'setup-python-Linux-x64-foo', 50), (6, 'unrecognized-value', 10),
+            (7, 'arena-data-1d-content-v1-' + 'a'*64, 15),
+            (8, 'arena-pointer-v1-1d-long-20261204-' + 'a'*64, 1))]
+        result = guardian.cache_inventory(rows, 186)
         self.assertEqual(result['status'], 'MATCHED')
         self.assertEqual(result['families']['arena-data-1d-long'], {'bytes': 40, 'count': 2})
         self.assertEqual(result['families']['full-grid-candles'], {'bytes': 40, 'count': 1})
         self.assertEqual(result['families']['other'], {'bytes': 10, 'count': 1})
+        self.assertEqual(result['families']['arena-data-1d-content'], {'bytes': 15, 'count': 1})
+        self.assertEqual(result['families']['arena-pointer-v1'], {'bytes': 1, 'count': 1})
         self.assertNotIn('unrecognized-value', json.dumps(result))
-        self.assertEqual(guardian.cache_inventory(rows, 175)['difference_bytes'], 5)
-        self.assertEqual(guardian.cache_inventory(rows, 175)['status'], 'MEASUREMENTS_DIFFER')
+        self.assertEqual(guardian.cache_inventory(rows, 191)['difference_bytes'], 5)
+        self.assertEqual(guardian.cache_inventory(rows, 191)['status'], 'MEASUREMENTS_DIFFER')
         with self.assertRaises(ValueError):
             guardian.cache_inventory(rows + rows[:1], 190)
 

@@ -1,0 +1,74 @@
+name: Publish content-addressed Arena disposable cache
+inputs:
+  scope:
+    description: Independent timeframe and direction
+    required: true
+  day:
+    description: UTC day
+    required: true
+outputs:
+  confirmed:
+    description: Both immutable content and scope pointer found by exact cache key
+    value: ${{ steps.result.outputs.confirmed }}
+  digest:
+    description: Payload digest
+    value: ${{ steps.prepare.outputs.digest }}
+  payload-reused:
+    description: Existing exact content cache key was reused
+    value: ${{ steps.lookup.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: prepare
+      shell: bash
+      env:
+        SCOPE: ${{ inputs.scope }}
+        DAY: ${{ inputs.day }}
+      run: python3 -m scripts.arena_content_cache prepare --scope "$SCOPE" --day "$DAY"
+    - uses: actions/cache/restore@v4
+      id: lookup
+      if: steps.prepare.outputs.key != ''
+      continue-on-error: true
+      with:
+        path: data/cache
+        key: ${{ steps.prepare.outputs.key }}
+        lookup-only: true
+    - uses: actions/cache/save@v4
+      if: steps.prepare.outputs.key != '' && steps.lookup.outputs.cache-hit != 'true'
+      continue-on-error: true
+      with:
+        path: data/cache
+        key: ${{ steps.prepare.outputs.key }}
+    - uses: actions/cache/restore@v4
+      id: confirm
+      if: steps.prepare.outputs.key != ''
+      continue-on-error: true
+      with:
+        path: data/cache
+        key: ${{ steps.prepare.outputs.key }}
+        lookup-only: true
+    - uses: actions/cache/save@v4
+      if: steps.confirm.outputs.cache-hit == 'true'
+      continue-on-error: true
+      with:
+        path: data/arena-cache-pointer
+        key: ${{ steps.prepare.outputs.pointer_key }}
+    - uses: actions/cache/restore@v4
+      id: confirm-pointer
+      if: steps.confirm.outputs.cache-hit == 'true'
+      continue-on-error: true
+      with:
+        path: data/arena-cache-pointer
+        key: ${{ steps.prepare.outputs.pointer_key }}
+        lookup-only: true
+    - id: result
+      shell: bash
+      env:
+        CONTENT: ${{ steps.confirm.outputs.cache-hit }}
+        POINTER: ${{ steps.confirm-pointer.outputs.cache-hit }}
+      run: |
+        if [[ "$CONTENT" == true && "$POINTER" == true ]]; then
+          echo 'confirmed=true' >> "$GITHUB_OUTPUT"
+        else
+          echo 'confirmed=false' >> "$GITHUB_OUTPUT"
+        fi

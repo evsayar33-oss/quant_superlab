@@ -1,0 +1,134 @@
+name: Arena cache integrity (NO TRADING)
+on:
+  push:
+    branches: [main, 'fix/research-capacity-*']
+    paths:
+      - '.github/actions/arena-content-*/action.yml'
+      - '.github/workflows/arena_cache_integrity.yml'
+      - '.github/workflows/arena.yml'
+      - 'scripts/arena_content_cache.py'
+      - 'tests/test_arena_content_cache.py'
+  pull_request:
+    paths:
+      - '.github/actions/arena-content-*/action.yml'
+      - '.github/workflows/arena_cache_integrity.yml'
+      - '.github/workflows/arena.yml'
+      - 'scripts/arena_content_cache.py'
+      - 'tests/test_arena_content_cache.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: arena-cache-integrity-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  integration:
+    if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -p test_arena_content_cache.py -v
+      - name: Isolated small branch-only cache fixture
+        run: |
+          mkdir -p data/cache
+          printf 'test-cache-%s-%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > data/cache/fixture.csv
+      - uses: ./.github/actions/arena-content-save
+        id: first
+        with: {scope: '1d-long', day: '19700101'}
+      - uses: ./.github/actions/arena-content-save
+        id: second
+        with: {scope: '1d-short', day: '19700101'}
+      - name: Prove two pointers share exactly one payload
+        env:
+          FIRST: ${{ steps.first.outputs.confirmed }}
+          SECOND: ${{ steps.second.outputs.confirmed }}
+          REUSED: ${{ steps.second.outputs.payload-reused }}
+          FIRST_DIGEST: ${{ steps.first.outputs.digest }}
+          SECOND_DIGEST: ${{ steps.second.outputs.digest }}
+        run: |
+          test "$FIRST" = true && test "$SECOND" = true && test "$REUSED" = true
+          test "$FIRST_DIGEST" = "$SECOND_DIGEST"
+          mv data/cache "$RUNNER_TEMP/fixture-original"
+          mv data/arena-cache-pointer "$RUNNER_TEMP/fixture-pointer-original"
+      - uses: ./.github/actions/arena-content-restore
+        id: restored
+        with: {scope: '1d-short', timeframe: '1d', day: '19700101'}
+      - name: Prove restored bytes, scope and pointer
+        env:
+          VALID: ${{ steps.restored.outputs.valid }}
+          DIGEST: ${{ steps.restored.outputs.digest }}
+          EXPECTED: ${{ steps.second.outputs.digest }}
+        run: |
+          test "$VALID" = true && test "$DIGEST" = "$EXPECTED"
+          cmp data/cache/fixture.csv "$RUNNER_TEMP/fixture-original/fixture.csv"
+  migrate:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      max-parallel: 1  # later identical scopes can reuse already verified payloads
+      matrix:
+        timeframe: ['1d', '4h']
+        side: ['both', 'long', 'short']
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: UTC cache day
+        id: day
+        run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/arena-content-restore
+        id: old
+        with:
+          scope: ${{ matrix.timeframe }}-${{ matrix.side }}
+          timeframe: ${{ matrix.timeframe }}
+          day: ${{ steps.day.outputs.day }}
+      - name: Require actual verified same-scope seed; never migrate a broad fallback
+        id: eligible
+        env:
+          SCOPE: ${{ matrix.timeframe }}-${{ matrix.side }}
+          MATCHED: ${{ steps.old.outputs.legacy-key }}
+          VALID: ${{ steps.old.outputs.valid }}
+        run: |
+          if [[ "$VALID" == true ]]; then
+            echo 'eligible=true' >> "$GITHUB_OUTPUT"
+          else
+            python3 -m scripts.arena_content_cache legacy-eligible --scope "$SCOPE" --matched "$MATCHED"
+          fi
+      - uses: ./.github/actions/arena-content-save
+        id: saved
+        if: steps.eligible.outputs.eligible == 'true'
+        with:
+          scope: ${{ matrix.timeframe }}-${{ matrix.side }}
+          day: ${{ steps.day.outputs.day }}
+      - name: Require confirmed publication then isolate originals before real restore
+        if: steps.eligible.outputs.eligible == 'true'
+        env:
+          CONFIRMED: ${{ steps.saved.outputs.confirmed }}
+        run: |
+          test "$CONFIRMED" = true
+          mv data/cache "$RUNNER_TEMP/original-cache"
+          mv data/arena-cache-pointer "$RUNNER_TEMP/original-pointer"
+      - uses: ./.github/actions/arena-content-restore
+        id: verify
+        if: steps.eligible.outputs.eligible == 'true'
+        with:
+          scope: ${{ matrix.timeframe }}-${{ matrix.side }}
+          timeframe: ${{ matrix.timeframe }}
+          day: ${{ steps.day.outputs.day }}
+      - name: Verify actual restored cache and report
+        env:
+          ELIGIBLE: ${{ steps.eligible.outputs.eligible }}
+          VALID: ${{ steps.verify.outputs.valid }}
+          DIGEST: ${{ steps.verify.outputs.digest }}
+          EXPECTED: ${{ steps.saved.outputs.digest }}
+          REUSED: ${{ steps.saved.outputs.payload-reused }}
+          SCOPE: ${{ matrix.timeframe }}-${{ matrix.side }}
+        run: |
+          if [[ "$ELIGIBLE" != true ]]; then
+            echo "ARENA_CACHE_MIGRATION scope=$SCOPE status=NO_SAME_SCOPE_SEED" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            test "$VALID" = true && test "$DIGEST" = "$EXPECTED"
+            echo "ARENA_CACHE_MIGRATION scope=$SCOPE status=ROUNDTRIP_VERIFIED digest=$DIGEST reused=$REUSED" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
