@@ -32,7 +32,7 @@ jobs:
       - name: Verify supported checkpoint decompressor and numerical runtime
         run: |
           zstd --version
-          python -m pip install 'numpy>=1.26,<3'
+          python -m pip install 'numpy==2.3.5' # fixed legacy numerical diagnostic runtime; independent math stays separate
       - name: Offline source-failure and no-promotion regression
         run: |
           python -m unittest discover -s research/portfolio_qualification -p 'test_*.py' -v

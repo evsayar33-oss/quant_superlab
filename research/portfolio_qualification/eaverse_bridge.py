@@ -161,6 +161,7 @@ def diagnose_legacy_pbo_roundoff(panel, reported, blocks=8):
     return {'status':'LEGACY_NUMERICAL_TIE_SENSITIVE_REVIEW_ONLY','reported_pbo':reported,
             'source_convention_reproduced_pbo':source,'independent_python_pbo':independent,
             'partitions':partitions,'tie_sensitive_disagreeing_partitions':tie_disagreements,
+            'source_convention_numpy_version':np.__version__,
             'paper_approved':False,'live_allowed':False,'independent_exact_match':False}
 
 
