@@ -115,4 +115,30 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual([x['status'] for x in a['projects'] if x['repo']=='us_f1_bot'],['PRIVATE_LOCAL_QUERY_ONLY'])
         self.assertEqual({s['commit'] for s in a['sources']},{'a'*40});self.assertTrue(any(x['errors'] for x in a['projects']))
 
+
+    def test_receipt_hints_find_positive_archives_without_zip_download(self):
+        api=FakeDownload();repo='quant_superlab';aid='1234';tag='evidence-archive-2'
+        payload=b'not downloaded in locator-only query';h=hashlib.sha256(payload).hexdigest()
+        receipt={'repository':L.OWNER+'/'+repo,'artifact':{'id':int(aid),'name':'historical-study','size_in_bytes':len(payload)},
+                 'sha256':h,'bytes':len(payload),'release_tag':tag,'round_trip_verified':True,
+                 'research_outcomes':{'schema':'guardian.research-outcomes.v1','review_only':True,
+                  'trade_authorized':False,'preserve_all':True,'coverage':'partial_or_unavailable',
+                  'counts':{'source_positive_label':2,'source_negative_label':1}}}
+        rb=L.canonical(receipt)
+        def asset(ext,body):
+            return {'name':f'artifact-{aid}.{ext}','state':'uploaded','size':len(body),'digest':'sha256:'+hashlib.sha256(body).hexdigest()}
+        api.api=lambda path:[{'id':1,'tag_name':tag,'assets':[asset('zip',payload),asset('json',rb)]}]
+        loc=list(L.guardian_sources(api,repo))[0]
+        api.assets[loc['receipt_url']]=rb  # no ZIP available
+        q=L.scan(api,{'sources':[loc]},L.Search(positive=True),repo,archive=True)
+        self.assertEqual(q['records'][0]['classification'],'GUARDIAN_POSITIVE_HINT_REVIEW_ONLY')
+        self.assertEqual(q['sources_checked'][0]['status'],'RECEIPT_ONLY_ARCHIVE_NOT_READ')
+        self.assertFalse(q['records'][0]['trade_authorized_by_library'])
+        self.assertEqual(L.classification(receipt,loc),'UNCLASSIFIED_SOURCE_RECORD')
+        forged={**receipt,'research_outcomes':{**receipt['research_outcomes'],'trade_authorized':True}}
+        marked={**loc,'receipt_metadata_only':True,'integrity':'verified_guardian_receipt'}
+        self.assertIsNone(L.receipt_outcome_classification(forged,marked))
+        self.assertEqual(L.classification({'metrics':{'net':.2,'net_return':-.1}},loc),'SOURCE_MIXED_METRICS_REVIEW_ONLY')
+
+
 if __name__=='__main__':unittest.main()

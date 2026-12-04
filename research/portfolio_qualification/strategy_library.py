@@ -344,13 +344,41 @@ def metrics_of(row,depth=0):
     return result
 
 
+
+def receipt_outcome_classification(row,loc):
+    """Receipt outcome counts are fast routing hints, not validated strategies."""
+    if loc.get('receipt_metadata_only') is not True or loc.get('integrity')!='verified_guardian_receipt':
+        return None
+    h=row.get('research_outcomes')
+    if not isinstance(h,dict) or h.get('schema')!='guardian.research-outcomes.v1':
+        return None
+    if h.get('review_only') is not True or h.get('trade_authorized') is not False or h.get('preserve_all') is not True:
+        return None
+    counts=h.get('counts')
+    allowed={'source_positive_label','source_negative_label','positive_metric_review',
+             'negative_metric_review','zero_metric_review','mixed_review','blocked_or_inconclusive'}
+    if not isinstance(counts,dict) or any(k not in allowed or type(v) is not int or v<0 or v>12000 for k,v in counts.items()):
+        return None
+    if sum(counts.values())>12000:return None
+    if counts.get('source_positive_label',0) or counts.get('positive_metric_review',0):
+        return 'GUARDIAN_POSITIVE_HINT_REVIEW_ONLY'
+    if counts.get('mixed_review',0):return 'GUARDIAN_MIXED_HINT_REVIEW_ONLY'
+    if counts.get('source_negative_label',0) or counts.get('negative_metric_review',0):
+        return 'GUARDIAN_NEGATIVE_HINT_REVIEW_ONLY'
+    if counts.get('blocked_or_inconclusive',0):return 'GUARDIAN_INCONCLUSIVE_HINT_REVIEW_ONLY'
+    return 'GUARDIAN_UNKNOWN_HINT_REVIEW_ONLY'
+
+
 def classification(row,loc):
+    if hint:=receipt_outcome_classification(row,loc):return hint
     statuses=status_of(row);words=[s.upper() for s in statuses.values()]
     if loc.get('repo')=='quant_superlab' and loc.get('path')=='decisions/registry.json' and row.get('verdict')=='ACCEPT':return 'SOURCE_REGISTRY_ACCEPT_NOT_NEW_AUTHORIZATION'
     if any(any(m in s for m in FAIL_MARKERS) for s in words):return 'SOURCE_REPORTED_FAILURE_OR_BLOCK'
     if any(s in POSITIVE for s in words):return 'SOURCE_POSITIVE_LABEL_REVIEW_ONLY'
-    if any(v>0 for v in metrics_of(row).values()):return 'SOURCE_POSITIVE_METRIC_REVIEW_ONLY'
-    if any(v<0 for v in metrics_of(row).values()):return 'SOURCE_NEGATIVE_METRIC_REVIEW_ONLY'
+    values=metrics_of(row).values()
+    if any(v>0 for v in values) and any(v<0 for v in values):return 'SOURCE_MIXED_METRICS_REVIEW_ONLY'
+    if any(v>0 for v in values):return 'SOURCE_POSITIVE_METRIC_REVIEW_ONLY'
+    if any(v<0 for v in values):return 'SOURCE_NEGATIVE_METRIC_REVIEW_ONLY'
     return 'UNCLASSIFIED_SOURCE_RECORD'
 
 
@@ -395,7 +423,7 @@ class Search:
     def matches(self,row,ptr,loc):
         if self.identity and self.identity not in [str(row.get(k)) for k in ('id','rule_id','hypothesis_id','strategy_id','sequence','lock_id')] and self.identity not in ptr.split('/'):return False
         kind=classification(row,loc)
-        if self.positive and kind not in ('SOURCE_REGISTRY_ACCEPT_NOT_NEW_AUTHORIZATION','SOURCE_POSITIVE_LABEL_REVIEW_ONLY','SOURCE_POSITIVE_METRIC_REVIEW_ONLY'):return False
+        if self.positive and kind not in ('SOURCE_REGISTRY_ACCEPT_NOT_NEW_AUTHORIZATION','SOURCE_POSITIVE_LABEL_REVIEW_ONLY','SOURCE_POSITIVE_METRIC_REVIEW_ONLY','GUARDIAN_POSITIVE_HINT_REVIEW_ONLY'):return False
         raw=canonical(row)
         hay=(loc['repo']+' '+ptr+' '+raw.decode()).casefold()
         return all(t in hay for t in self.terms)
@@ -605,7 +633,7 @@ def query_guardian_archive(api,loc,search,status,tmp,deadline,deep):
     receipt=json.loads(p.read_bytes());sha=guardian_receipt(receipt,loc)
     verified={**loc,'sha256':sha,'integrity':'verified_guardian_receipt','artifact_name':receipt['artifact'].get('name')}
     if not deep:
-        search.add(receipt,'/guardian_receipt',verified)
+        search.add(receipt,'/guardian_receipt',{**verified,'receipt_metadata_only':True})
         status['records_scanned']=1;status['status']='RECEIPT_ONLY_ARCHIVE_NOT_READ';return
     archive=tmp/'artifact.zip'
     api.download(loc['url'],archive,loc['bytes'],sha=sha)
