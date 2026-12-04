@@ -1,0 +1,124 @@
+# H036 — pairs_zscore on metals_etf [1d]  ❌ REJECT
+
+- Kind: strategy · Source: Gatev, Goetzmann & Rouwenhorst (2006) Pairs Trading; Vidyamurthy (2004)
+- For system: `metals`
+- Data: 2010-01-04 00:00:00 → 2026-12-01 00:00:00 · 8 assets · 251.6 bars/year · survivorship mask: False
+- Costs: {'commission': 0.0002, 'slippage': 0.0003, 'funding_annual': 0.0, 'borrow_annual': 0.0}
+- Variants tried (DSR trials): 24 (failed: 0)
+- Final variant: `pairs_zscore|form=252,entry_z=2.0,min_corr=0.8,hedge=ratio`
+
+## Verdict reasons
+- DSR 0.189 < 0.9 (luck not excluded after 24 trials)
+- OOS Sharpe (excess of T-bill) -0.33 < 0.5
+- bootstrap P(SR>0) 0.774 < 0.85
+- with 2x costs it does not beat the equal-weight benchmark
+- Reality Check p missing or > 0.1
+
+## Walk-forward out-of-sample
+![equity](charts/H036_pairs_zscore_metals_etf_1d_equity.png)
+
+| Metric | Strategy | Equal-weight benchmark |
+|---|---|---|
+| years | 12.88 | 12.88 |
+| cagr | 0.0057 | 0.0804 |
+| vol | 0.0384 | 0.2481 |
+| sharpe | 0.166 | 0.436 |
+| sharpe_excess_rf | -0.33 | None |
+| sortino | -0.474 | 0.609 |
+| max_dd | -0.1052 | -0.4505 |
+| max_dd_bars | 1189 | 890 |
+| calmar | 0.054 | 0.178 |
+| ulcer | 0.0255 | 0.1711 |
+| var95 | -0.0031 | -0.0241 |
+| cvar95 | -0.0058 | -0.0368 |
+| omega | 1.045 | 1.079 |
+| tail_ratio | 0.955 | 1.006 |
+| skew | 0.923 | -0.463 |
+| kurtosis | 31.406 | 5.233 |
+| hit_rate | 0.329 | 0.521 |
+| turnover_ann | 7.52 | None |
+
+- **Gate Sharpe (excess of T-bill): -0.33**
+- Deflated Sharpe: **0.189** · PBO: **0.454** · Reality Check p: **0.81**
+- PSR 0.726 · Info ratio -0.402 · Beta -0.011 · Up/Down capture -0.011/-0.017
+- Sharpe with 2× costs: 0.069 · Walk-forward efficiency: 0.192
+- Bootstrap: {'p_sharpe_pos': 0.774, 'cagr_p05': -0.0079, 'maxdd_p05': -0.1898, 'method': 'CIRCULAR_STATIONARY_RETURN_BLOCK_BOOTSTRAP', 'simulated_paths': 1000, 'is_hypothetical_not_broker_fills': True}
+- Yearly OOS Sharpe: {'2014': -0.04, '2015': 0.06, '2016': -1.7, '2017': 1.55, '2018': -0.34, '2019': 0.1, '2020': 0.22, '2021': -0.2, '2022': 0.24, '2023': 1.32, '2024': 1.45, '2025': -0.78, '2026': 0.49}
+
+![monthly](charts/H036_pairs_zscore_metals_etf_1d_monthly.png)
+
+## Regimes (where does it work?)
+`{"bull": {"sharpe": 0.18, "ann_ret": 0.0079, "bars": 2038}, "bear": {"sharpe": 0.15, "ann_ret": 0.0039, "bars": 1203}, "calm": {"sharpe": -0.24, "ann_ret": -0.0068, "bars": 1713}, "stressed": {"sharpe": 0.45, "ann_ret": 0.0212, "bars": 1528}, "vix_lt_20": {"sharpe": -0.01, "ann_ret": -0.0004, "bars": 2352}, "vix_20_30": {"sharpe": 1.04, "ann_ret": 0.0362, "bars": 730}, "vix_ge_30": {"sharpe": -0.37, "ann_ret": -0.0304, "bars": 159}, "curve_inverted": {"sharpe": 0.7, "ann_ret": 0.0255, "bars": 614}, "curve_normal": {"sharpe": 0.05, "ann_ret": 0.0019, "bars": 2627}}`
+
+## Calendar profile (weekday / month / hour)
+`{"weekday": {"0": 0.00015, "1": -4e-05, "2": 4e-05, "3": -9e-05, "4": 7e-05}, "month": {"1": 9e-05, "2": -0.00021, "3": 0.00031, "4": 0.00015, "5": -4e-05, "6": -9e-05, "7": 4e-05, "8": -0.00011, "9": 6e-05, "10": 8e-05, "11": 9e-05, "12": -9e-05}}`
+
+## Robustness
+- **delay**: `{"sharpe": 0.346, "sharpe_delayed_1bar": 0.397, "retained": 1.145}`
+- **neighbourhood**: `{"neighbours": 4, "best_sharpe": 0.33, "neighbour_median": 0.287, "share_positive": 1.0, "stability": 0.871}`
+- **noise**: `{"noise_bp": 0.002, "sharpe_min": 0.255, "sharpe_median": 0.364}`
+
+## Timing, take-profit, stop-loss and profit studies (in-sample diagnostics)
+- Portfolio overlays (vol target, drawdown brake, equity-curve filter): `{"none": {"sharpe": 0.166, "cagr": 0.0057, "max_dd": -0.1052}, "vol_target_0.1": {"sharpe": 0.07, "cagr": 0.0024, "max_dd": -0.1749}, "vol_target_0.15": {"sharpe": 0.11, "cagr": 0.0053, "max_dd": -0.1928}, "vol_target_0.2": {"sharpe": 0.16, "cagr": 0.0092, "max_dd": -0.2031}, "dd_brake_0.1": {"sharpe": 0.161, "cagr": 0.0054, "max_dd": -0.1035}, "dd_brake_0.2": {"sharpe": 0.166, "cagr": 0.0057, "max_dd": -0.1052}, "equity_ma_41": {"sharpe": -0.326, "cagr": -0.007, "max_dd": -0.1239}, "equity_ma_125": {"sharpe": -0.045, "cagr": -0.0013, "max_dd": -0.1043}, "best_by_calmar": "none"}`
+> Studies are in-sample diagnostics. To use a better exit, register it (exits: [...]) and let the gate judge it.
+
+## Kasa koruma (kriz testi, teşhis)
+
+Piyasa: **multi**. Kapsanan krizler: euro_2011, gold_crash_2013, covid_2020, rates_2022, tariff_apr_2025. Eşikler ve kabul kuralları `config/protection.yaml` içinde, sonuçlardan önce yazıldı. Bu bölüm stratejiyi DEĞİŞTİRMEZ. Bir kuralı kullanmak için hipoteze `overlays:` olarak ekleyin.
+
+Korumasız (tüm geçmiş): CAGR +0.3%, Sharpe 0.346, maks. düşüş -3.3%, MC P(≤−%50) 0.0%
+
+| Kriz | Getiri | Maks. düşüş |
+|---|---|---|
+| euro_2011 | +0.5% | -0.1% |
+| gold_crash_2013 | +0.5% | -0.1% |
+| covid_2020 | -0.7% | -1.2% |
+| rates_2022 | +0.2% | -0.2% |
+| tariff_apr_2025 | +0.2% | -0.2% |
+
+| Kural | Sonuç (tüm eşikler) | Eşik: krizlerde daha iyi · Sharpe · maks. düşüş |
+|---|---|---|
+| Kasa düşüş sigortası | ❌ geçmedi | (0.08, 0.16): 0/5 · 0.346 · -3% / (0.1, 0.2): 0/5 · 0.346 · -3% / (0.12, 0.25): 0/5 · 0.346 · -3% |
+| Volatilite hedefi | ❌ geçmedi | 0.1: 0/5 · 0.346 · -3% / 0.15: 0/5 · 0.346 · -3% / 0.25: 0/5 · 0.346 · -3% |
+| Kasa eğrisi filtresi | ❌ geçmedi | 30: 1/5 · -1.44 · -15% / 60: 1/5 · -1.243 · -13% / 90: 1/5 · -1.015 · -12% |
+| Günlük kayıp limiti | ❌ geçmedi | 0.03: 0/5 · 0.346 · -3% / 0.05: 0/5 · 0.346 · -3% / 0.07: 0/5 · 0.346 · -3% |
+| Piyasa çöküş bekçisi | ❌ geçmedi | 0.04: 0/5 · 0.241 · -3% / 0.06: 0/5 · 0.331 · -3% / 0.08: 0/5 · 0.337 · -3% |
+
+## Walk-forward windows
+- 2020-12-23 00:00:00 → 2021-06-23 00:00:00: IS 0.703 / OOS -0.281 — `pairs_zscore|form=126,entry_z=2.0,min_corr=0.6,hedge=ols`
+- 2021-06-24 00:00:00 → 2021-12-20 00:00:00: IS 0.695 / OOS 0.0 — `pairs_zscore|form=126,entry_z=2.0,min_corr=0.6,hedge=ols`
+- 2021-12-21 00:00:00 → 2022-06-21 00:00:00: IS 0.695 / OOS -0.256 — `pairs_zscore|form=126,entry_z=2.0,min_corr=0.6,hedge=ols`
+- 2022-06-22 00:00:00 → 2022-12-16 00:00:00: IS 0.598 / OOS 0.309 — `pairs_zscore|form=126,entry_z=2.0,min_corr=0.8,hedge=ratio`
+- 2022-12-19 00:00:00 → 2023-06-20 00:00:00: IS 0.776 / OOS 0.965 — `pairs_zscore|form=252,entry_z=2.0,min_corr=0.6,hedge=ratio`
+- 2023-06-21 00:00:00 → 2023-12-15 00:00:00: IS 1.082 / OOS 1.98 — `pairs_zscore|form=252,entry_z=1.5,min_corr=0.6,hedge=ratio`
+- 2023-12-18 00:00:00 → 2024-06-17 00:00:00: IS 1.642 / OOS 0.645 — `pairs_zscore|form=252,entry_z=1.5,min_corr=0.6,hedge=ratio`
+- 2024-06-18 00:00:00 → 2024-12-13 00:00:00: IS 1.411 / OOS 2.015 — `pairs_zscore|form=252,entry_z=1.5,min_corr=0.6,hedge=ratio`
+- 2024-12-16 00:00:00 → 2025-06-17 00:00:00: IS 1.669 / OOS -0.201 — `pairs_zscore|form=252,entry_z=1.5,min_corr=0.6,hedge=ratio`
+- 2025-06-18 00:00:00 → 2025-12-15 00:00:00: IS 1.152 / OOS -0.803 — `pairs_zscore|form=252,entry_z=1.5,min_corr=0.6,hedge=ratio`
+- 2025-12-16 00:00:00 → 2026-06-16 00:00:00: IS 0.818 / OOS -0.04 — `pairs_zscore|form=126,entry_z=1.5,min_corr=0.6,hedge=ratio`
+- 2026-06-17 00:00:00 → 2026-12-01 00:00:00: IS 0.964 / OOS 0.643 — `pairs_zscore|form=252,entry_z=2.0,min_corr=0.8,hedge=ratio`
+
+## Best variants (full sample, reference only)
+- pairs_zscore|form=126,entry_z=2.0,min_corr=0.6,hedge=ratio: Sharpe 0.408
+- pairs_zscore|form=252,entry_z=2.0,min_corr=0.6,hedge=ratio: Sharpe 0.401
+- pairs_zscore|form=126,entry_z=2.0,min_corr=0.8,hedge=ratio: Sharpe 0.398
+- pairs_zscore|form=126,entry_z=1.5,min_corr=0.6,hedge=ratio: Sharpe 0.357
+- pairs_zscore|form=252,entry_z=2.0,min_corr=0.8,hedge=ratio: Sharpe 0.33
+- pairs_zscore|form=252,entry_z=1.5,min_corr=0.6,hedge=ratio: Sharpe 0.329
+- pairs_zscore|form=126,entry_z=2.5,min_corr=0.6,hedge=ols: Sharpe 0.306
+- pairs_zscore|form=252,entry_z=2.5,min_corr=0.6,hedge=ratio: Sharpe 0.291
+- pairs_zscore|form=126,entry_z=2.5,min_corr=0.8,hedge=ratio: Sharpe 0.205
+- pairs_zscore|form=252,entry_z=1.5,min_corr=0.8,hedge=ratio: Sharpe 0.176
+
+## Current targets / signals
+```json
+{
+ "SLV": 0.1,
+ "COPX": 0.1,
+ "PPLT": -0.05,
+ "GDX": -0.05,
+ "SIL": -0.1
+}
+```
+
+> Survivorship bias: unless a membership mask is used, universes are today's members (upper-bound results).
