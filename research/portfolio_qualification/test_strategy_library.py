@@ -1,0 +1,93 @@
+import base64,gzip,hashlib,json,sqlite3,tempfile,unittest,zlib
+from pathlib import Path
+from unittest.mock import patch
+from research.portfolio_qualification import strategy_library as L
+
+class FakeDownload:
+    def __init__(self):self.assets={}
+    def download(self,url,path,size,sha=None,blob=None):
+        data=self.assets[url];assert len(data)==size
+        h=hashlib.sha256(data).hexdigest()
+        if sha and h!=sha:raise ValueError('SOURCE_CONTENT_HASH_MISMATCH')
+        if blob and hashlib.sha1(f'blob {size}\0'.encode()+data).hexdigest()!=blob:raise ValueError('SOURCE_CONTENT_HASH_MISMATCH')
+        path.write_bytes(data);return h
+
+class LibraryTests(unittest.TestCase):
+    def test_forecast_dated_growth_and_missing(self):
+        pts=[{'at':f'2026-12-0{i}T00:00:00+00:00','bytes':x} for i,x in [(1,100),(2,120),(3,150),(4,145),(5,175)]]
+        f=L.forecast(pts,250);self.assertEqual(f['estimated_days'],2.5);self.assertEqual(f['status'],'PROJECTED_WITHIN_30_DAYS')
+        self.assertEqual(L.forecast([],250)['status'],'UNKNOWN')
+        self.assertIsNone(L.forecast(pts[:1],250)['estimated_days'])
+        self.assertEqual(L.forecast(pts,150)['status'],'AT_WARNING')
+
+    def test_registry_only_native_accept_and_fail_beats_profit(self):
+        a={'repo':'quant_superlab','path':'decisions/registry.json','url':'native'}
+        row={'id':'H1','verdict':'ACCEPT','metrics':{'net':.2}}
+        self.assertEqual(L.classification(row,a),'SOURCE_REGISTRY_ACCEPT_NOT_NEW_AUTHORIZATION')
+        self.assertNotEqual(L.classification(row,{**a,'repo':'eaverse'}),'SOURCE_REGISTRY_ACCEPT_NOT_NEW_AUTHORIZATION')
+        self.assertEqual(L.classification({'status':'recheck_rejected','metrics':{'net':.9}},a),'SOURCE_REPORTED_FAILURE_OR_BLOCK')
+        self.assertFalse(L.Search(positive=True).matches({'status':'historical_loss','metrics':{'net':.9}},'',a))
+
+    def test_private_guard_and_search_balancing(self):
+        api=L.GitHub('never-print')
+        with self.assertRaisesRegex(ValueError,'PRIVATE'):api.api('repos/evsayar33-oss/us_f1_bot')
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaisesRegex(ValueError,'UNTRUSTED_DOWNLOAD'):
+                api.download('https://raw.githubusercontent.com/evsayar33-oss/us_f1_bot/main/data/state.json',Path(d)/'data',1)
+        q=L.Search('sma',limit=2)
+        for repo in ('eaverse','quant_superlab'):
+            for i in range(5):q.add({'id':str(i),'rule':'sma'},str(i),{'repo':repo,'url':repo})
+        r=q.report();self.assertEqual(r['matching_records'],10);self.assertEqual({x['source']['repo'] for x in r['records']},{'eaverse','quant_superlab'});self.assertTrue(r['results_truncated'])
+
+    def test_exact_archived_db_lookup_and_proof(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'db.sqlite';db=sqlite3.connect(p)
+            db.executescript('CREATE TABLE attempts(version TEXT,asset TEXT,id TEXT,spec TEXT,policy TEXT,discovered TEXT,validated TEXT);CREATE TABLE history_archives(sha TEXT,url TEXT,records INT);')
+            record={'version':'v','asset':'CRYPTO:A','id':'rule1','spec':'{"rule":"ema"}','policy':'{}','discovered':'{"metrics":{"net":0.3}}','validated':'{"metrics":{"net":0.1}}'}
+            payload=L.canonical({'type':'technical','row':record})+b'\n'
+            raw=gzip.compress(payload,mtime=0);h=hashlib.sha256(raw).hexdigest();tag='research-history-2026-12';name='research-'+h+'.jsonl.gz';url=f'https://github.com/{L.OWNER}/eaverse/releases/download/{tag}/{name}'
+            db.execute('INSERT INTO history_archives VALUES(?,?,?)',(h,url,1));db.execute('INSERT INTO attempts VALUES(?,?,?,?,?,?,?)',('v','CRYPTO:A','rule1','','',json.dumps({'archive':h,'outcome':'screened_research_only','validation_metrics':{'net':.1}}),None));db.commit();db.close()
+            api=FakeDownload();api.assets[url]=raw;api.api=lambda path:{'assets':[{'name':name,'state':'uploaded','size':len(raw)}]}
+            q=L.Search(identity='rule1');self.assertEqual(L.query_eaverse_db(p,{'repo':'eaverse','url':'checkpoint'},q,api,Path(d),asset='CRYPTO:A'),1)
+            result=q.report()['records'][0];self.assertEqual(result['verified_archive_detail']['record']['spec'],{'rule':'ema'});self.assertEqual(result['detail_locator']['sha256'],h)
+            self.assertFalse(result['trade_authorized_by_library'])
+            (Path(d)/name).unlink();api.assets[url]=bytes(len(raw));q=L.Search(identity='rule1');L.query_eaverse_db(p,{'repo':'eaverse','url':'checkpoint'},q,api,Path(d),asset='CRYPTO:A');self.assertIn('archive_detail_error',q.hits[0]);self.assertNotIn('verified_archive_detail',q.hits[0])
+
+    def test_ear_mixed_shards_and_cross_fragment_chain(self):
+        api=FakeDownload();rows=[];b={'observed_ms':1,'attempts':[{'rule_id':'r','stats':{'net_mean':.1},'rule':{'terms':['ema']}}]}
+        enc=base64.b64encode(zlib.compress(L.canonical(b))).decode();pieces=[enc[:len(enc)//2],enc[len(enc)//2:]];prior='GENESIS'
+        for i,piece in enumerate(pieces):
+            item={'observed_ms':1,'scan_utc_ms':1+i,'prev_sha256':prior,'compressed':piece,'fragment':{'id':L.digest(enc),'total':2,'index':i}};prior=L.digest(item);item['sha256']=prior
+            raw=L.canonical(item)+b'\n';h=hashlib.sha256(raw).hexdigest();base=f'v18-shard-{i:06d}-{h}';packed=gzip.compress(raw,mtime=0) if i else raw;transport=hashlib.sha256(packed).hexdigest();asset=base+(f'-{transport}.jsonl.gz' if i else '.jsonl')
+            row={'name':f'ledger-{i:06d}.jsonl','asset':asset,'sha256':h,'bytes':len(raw)}
+            if i:row.update(encoding='gzip',transport_sha256=transport,transport_bytes=len(packed))
+            rows.append(row);api.assets[f'https://github.com/{L.OWNER}/early_accumulation_radar/releases/download/{L.EAR_TAG}/{asset}']=packed
+        man={'schema':'EAR.v18.archive.v1','shards':rows}
+        with tempfile.TemporaryDirectory() as d:
+            out=list(L.ear_batches(api,man,{},Path(d)));self.assertEqual(out[0][0],b);self.assertEqual(out[0][1],prior);self.assertEqual(len(out[0][3]),2)
+            self.assertEqual(list(Path(d).iterdir()),[])
+            rows[1]['sha256']='a'*64
+            with self.assertRaises(ValueError):list(L.ear_batches(api,man,{},Path(d)))
+
+    def test_paged_index_roundtrip_and_tamper(self):
+        cat={'schema':L.SCHEMA,'private_research_included':False,'sources':[{'repo':'eaverse','url':str(i)} for i in range(600)]}
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'catalog.json';L.write_catalog(cat,path)
+            self.assertEqual(L.load_index(path)['sources'],cat['sources']);self.assertEqual(len(json.loads(path.read_text())['source_pages']),3)
+            (Path(d)/'sources/eaverse-000001.json').write_text('[]')
+            with self.assertRaisesRegex(ValueError,'PAGE_HASH'):L.load_index(path)
+
+    def test_catalog_missing_has_explicit_status_and_never_touches_private(self):
+        class Fake:
+            def api(self,path):
+                self.assertNotPrivate(path)
+                if path.endswith('/quant_superlab'):return {'private':False,'visibility':'public','default_branch':'main'}
+                if '/commits/' in path:return {'sha':'a'*40}
+                if '/git/trees/' in path:return {'tree':[{'type':'blob','path':'decisions/registry.json','sha':'b'*40,'size':15}]}
+                raise OSError('missing')
+            def assertNotPrivate(self,path):assert 'us_f1_bot' not in path
+        a=L.catalog(Fake());self.assertEqual(len(a['projects']),11)
+        self.assertEqual([x['status'] for x in a['projects'] if x['repo']=='us_f1_bot'],['PRIVATE_LOCAL_QUERY_ONLY'])
+        self.assertEqual({s['commit'] for s in a['sources']},{'a'*40});self.assertTrue(any(x['errors'] for x in a['projects']))
+
+if __name__=='__main__':unittest.main()
