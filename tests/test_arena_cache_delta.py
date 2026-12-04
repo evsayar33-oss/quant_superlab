@@ -25,6 +25,19 @@ class DeltaCacheTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 unpack(root/'recovered.tar',root/'wrong',da)
 
+    def test_target_larger_than_reference_window(self):
+        # Regression from main 47382718330: zstd -M1024 plus patch-from
+        # used the smaller reference size as maximum window. A larger target
+        # decoded only after allowing the actual frame window with process caps.
+        import random
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp); rng=random.Random(652)
+            base=root/'base.tar';target=root/'target.tar';delta=root/'delta';restored=root/'restored.tar'
+            data=rng.randbytes(2*1024*1024)
+            base.write_bytes(data);target.write_bytes(data+rng.randbytes(1024*1024))
+            patch(base,target,delta);recover(base,delta,restored)
+            self.assertEqual(restored.read_bytes(),target.read_bytes())
+
     def test_reject_symlink_and_path_escape(self):
         import tarfile
         with tempfile.TemporaryDirectory() as temp:

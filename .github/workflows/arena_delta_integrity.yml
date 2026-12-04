@@ -142,6 +142,57 @@ jobs:
         run: |
           test "$VALID" = true && test "$DIGEST" = "$EXPECTED"
           cmp data/cache/fixture.csv "$RUNNER_TEMP/fallback-original/fixture.csv"
+  real-window-smoke:
+    if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Current UTC day
+        id: day
+        run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/arena-content-restore
+        id: target
+        with:
+          scope: '1d-long'
+          timeframe: '1d'
+          day: ${{ steps.day.outputs.day }}
+      - name: Retain verified target seed only
+        if: steps.target.outputs.valid == 'true'
+        run: |
+          mv data/cache "$RUNNER_TEMP/window-target"
+          mv data/arena-cache-pointer "$RUNNER_TEMP/window-target-pointer"
+      - uses: ./.github/actions/arena-content-restore
+        id: base
+        if: steps.target.outputs.valid == 'true'
+        with:
+          scope: '1d-both'
+          timeframe: '1d'
+          day: ${{ steps.day.outputs.day }}
+      - name: Read-only actual large unequal-scope cache round trip
+        env:
+          BASE_VALID: ${{ steps.base.outputs.valid }}
+          TARGET_VALID: ${{ steps.target.outputs.valid }}
+          BASE_SHA: ${{ steps.base.outputs.digest }}
+          TARGET_SHA: ${{ steps.target.outputs.digest }}
+        run: |
+          if [[ "$BASE_VALID" != true || "$TARGET_VALID" != true ]]; then
+            echo 'ARENA_DELTA_REAL_SMOKE status=NO_VERIFIED_SEED'
+            exit 0
+          fi
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from scripts.arena_cache_delta import archive, patch, recover, unpack
+          root=Path(os.environ['RUNNER_TEMP'])
+          base=root/'smoke-base.tar';target=root/'smoke-target.tar';d=root/'smoke.zst';restored=root/'smoke-restored.tar'
+          assert archive(Path('data/cache'),base)==os.environ['BASE_SHA']
+          assert archive(root/'window-target',target)==os.environ['TARGET_SHA']
+          patch(base,target,d);recover(base,d,restored)
+          unpack(restored,root/'smoke-restored',os.environ['TARGET_SHA'])
+          print(f'ARENA_DELTA_REAL_SMOKE status=ROUNDTRIP_VERIFIED base_bytes={base.stat().st_size} target_bytes={target.stat().st_size} patch_bytes={d.stat().st_size}')
+          PY
   migrate:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
