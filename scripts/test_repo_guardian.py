@@ -67,15 +67,19 @@ class GuardianTests(unittest.TestCase):
         rows = [dict(id=i, key=k, size_in_bytes=s) for i, k, s in (
             (1, 'arena-data-1d-long-20261204', 20), (2, 'arena-data-1d-long-20261203', 20),
             (3, 'arena-data-4h-short-20261204', 30), (4, 'full-grid-candles-20261204', 40),
-            (5, 'setup-python-Linux-x64-foo', 50), (6, 'unrecognized-value', 10))]
-        result = guardian.cache_inventory(rows, 170)
+            (5, 'setup-python-Linux-x64-foo', 50), (6, 'unrecognized-value', 10),
+            (7, 'arena-data-1d-content-v1-' + 'a'*64, 15),
+            (8, 'arena-pointer-v1-1d-long-20261204-' + 'a'*64, 1))]
+        result = guardian.cache_inventory(rows, 186)
         self.assertEqual(result['status'], 'MATCHED')
         self.assertEqual(result['families']['arena-data-1d-long'], {'bytes': 40, 'count': 2})
         self.assertEqual(result['families']['full-grid-candles'], {'bytes': 40, 'count': 1})
         self.assertEqual(result['families']['other'], {'bytes': 10, 'count': 1})
+        self.assertEqual(result['families']['arena-data-1d-content'], {'bytes': 15, 'count': 1})
+        self.assertEqual(result['families']['arena-pointer-v1'], {'bytes': 1, 'count': 1})
         self.assertNotIn('unrecognized-value', json.dumps(result))
-        self.assertEqual(guardian.cache_inventory(rows, 175)['difference_bytes'], 5)
-        self.assertEqual(guardian.cache_inventory(rows, 175)['status'], 'MEASUREMENTS_DIFFER')
+        self.assertEqual(guardian.cache_inventory(rows, 191)['difference_bytes'], 5)
+        self.assertEqual(guardian.cache_inventory(rows, 191)['status'], 'MEASUREMENTS_DIFFER')
         with self.assertRaises(ValueError):
             guardian.cache_inventory(rows + rows[:1], 190)
 
@@ -139,6 +143,79 @@ class GuardianTests(unittest.TestCase):
             self.assertEqual(report['archive_pending'],0)
             self.assertEqual(preserve.call_args.args[1]['id'],2)
             self.assertEqual([a['id'] for a in report['archives']],[1,2])
+
+
+    def test_capacity_archive_attempts_prioritize_and_bound(self):
+        now = datetime.now(timezone.utc)
+        candidates = [{"expires_at": (now + timedelta(days=1)).isoformat()}] * 100
+        self.assertEqual(guardian.archive_batch_limit(candidates, now), 60)
+        self.assertEqual(guardian.archive_batch_limit([], now), 20)
+
+    def test_capacity_inventory_validates_and_reconciles(self):
+        items = [{"id": 1, "size_in_bytes": 13, "key": "setup-python-Linux"},
+                 {"id": 2, "size_in_bytes": 7, "key": "unclassified-secret-key"}]
+        result = guardian.cache_inventory(items, 21)
+        self.assertEqual(result["status"], "MEASUREMENTS_DIFFER")
+        self.assertEqual(result["difference_bytes"], 1)
+        self.assertEqual(result["families"]["other"]["bytes"], 7)
+        self.assertNotIn("unclassified-secret-key", json.dumps(result))
+        with self.assertRaises(ValueError):
+            guardian.cache_inventory(items + items, 40)
+
+    def test_capacity_archive_one_failure_does_not_starve_next(self):
+        now = datetime.now(timezone.utc)
+        artifacts = [{"id": i, "expired": False, "expires_at": (now+timedelta(days=1)).isoformat(),
+                      "size_in_bytes": 20} for i in [1, 2]]
+        def request(path, *args):
+            if path == "repos/a/b": return {"default_branch": "main", "size": 1, "private": False}
+            if "/commits/" in path: return {"sha": "head", "commit": {"committer": {"date": now.isoformat()}}}
+            if "/cache/usage" in path: return {"active_caches_size_in_bytes": 0}
+            raise AssertionError(path)
+        def pages(path, key=None):
+            return artifacts if key == "artifacts" else []
+        with patch.object(guardian, "api", side_effect=request), patch.object(guardian, "paged", side_effect=pages), \
+             patch.object(guardian, "read_status", return_value=None), patch.object(guardian, "save_status"), \
+             patch.object(guardian, "preserve_artifact", side_effect=[ValueError(), {"release_tag": "new"}]) as preserve:
+            report = guardian.audit("a/b", True)
+        self.assertEqual(preserve.call_count, 2)
+        self.assertEqual(report["archive_pending"], 1)
+        self.assertEqual(report["archives"], [{"id": 2, "tag": "new"}])
+        self.assertTrue(any("artifact 1:" in e for e in report["errors"]))
+
+    def test_capacity_restore_sample_real_bytes_and_rotation(self):
+        import zipfile
+        now = datetime.now(timezone.utc)
+        tag = "evidence-archive-0"
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / "artifact-1.zip"
+            with zipfile.ZipFile(path, "w") as z: z.writestr("proof.json", "{\"ok\":true}")
+            receipt = root / "artifact-1.json"
+            receipt.write_text(json.dumps({"repository": "a/b", "artifact": {"id": 1}, "release_tag": tag,
+                "round_trip_verified": True, "bytes": path.stat().st_size, "sha256": guardian.sha256(path)}))
+            assets = [{"name": p.name, "size": p.stat().st_size, "state": "uploaded",
+                       "digest": "sha256:" + guardian.sha256(p)} for p in (path, receipt)]
+            pairs = guardian.archive_pairs(tag, assets)
+            self.assertEqual(len(pairs), 1)
+            self.assertEqual(guardian.archive_pairs("native-release", assets), [])
+            def command(*args):
+                name = args[args.index("--pattern") + 1]
+                dest = Path(args[args.index("--dir") + 1]) / name
+                dest.write_bytes((root / name).read_bytes())
+            with patch.object(guardian, "gh", side_effect=command):
+                result = guardian.verify_archive_sample("a/b", pairs[0], now)
+                self.assertEqual(result["status"], "VERIFIED")
+                path.write_bytes(b"corrupt")
+                with self.assertRaises(ValueError):
+                    guardian.verify_archive_sample("a/b", pairs[0], now)
+            with patch.object(guardian, "verify_archive_sample", return_value=result) as verify:
+                errors = []
+                self.assertEqual(guardian.restore_sample("a/b", pairs, {"archive_restore": result}, now, guardian.time.monotonic(), errors)["status"], "VERIFIED")
+                verify.assert_not_called()
+                verify.side_effect = ValueError()
+                failed = guardian.restore_sample("a/b", pairs, {"archive_restore": result}, now+timedelta(days=8), guardian.time.monotonic(), errors)
+                self.assertEqual(failed["status"], "FAILED")
+                self.assertTrue(errors)
 
 
 if __name__ == '__main__':

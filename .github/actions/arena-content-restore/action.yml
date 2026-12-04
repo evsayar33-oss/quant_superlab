@@ -1,0 +1,72 @@
+name: Restore verified Arena content cache
+inputs:
+  scope:
+    description: Independent timeframe and direction
+    required: true
+  timeframe:
+    description: Timeframe for legacy fallback
+    required: true
+  day:
+    description: UTC day
+    required: true
+outputs:
+  valid:
+    description: Exact content digest verified
+    value: ${{ steps.verify.outputs.valid }}
+  pointer-day:
+    description: Day of verified pointer
+    value: ${{ steps.read.outputs.day }}
+  digest:
+    description: Content digest in pointer
+    value: ${{ steps.read.outputs.digest }}
+  legacy-key:
+    description: Legacy matched cache key if used
+    value: ${{ steps.legacy.outputs.cache-matched-key }}
+  legacy-hit:
+    description: Current-day exact legacy hit
+    value: ${{ steps.legacy.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@v4
+      id: pointer
+      continue-on-error: true
+      with:
+        path: data/arena-cache-pointer
+        key: arena-pointer-v1-${{ inputs.scope }}-${{ inputs.day }}
+        restore-keys: |
+          arena-pointer-v1-${{ inputs.scope }}-${{ inputs.day }}-
+          arena-pointer-v1-${{ inputs.scope }}-
+    - id: read
+      shell: bash
+      env:
+        SCOPE: ${{ inputs.scope }}
+        DAY: ${{ inputs.day }}
+        MATCHED: ${{ steps.pointer.outputs.cache-matched-key }}
+      run: python3 -m scripts.arena_content_cache read --scope "$SCOPE" --day "$DAY" --matched "$MATCHED"
+    - uses: actions/cache/restore@v4
+      id: content
+      if: steps.read.outputs.key != ''
+      continue-on-error: true
+      with:
+        path: data/cache
+        key: ${{ steps.read.outputs.key }}
+    - id: verify
+      if: steps.content.outputs.cache-hit == 'true'
+      shell: bash
+      env:
+        DIGEST: ${{ steps.read.outputs.digest }}
+      run: python3 -m scripts.arena_content_cache verify --digest "$DIGEST"
+    - if: steps.read.outputs.key != '' && steps.verify.outputs.valid != 'true'
+      shell: bash
+      run: python3 -m scripts.arena_content_cache quarantine
+    - uses: actions/cache/restore@v4
+      id: legacy
+      if: steps.verify.outputs.valid != 'true'
+      with:
+        path: data/cache
+        key: arena-data-${{ inputs.scope }}-${{ inputs.day }}
+        restore-keys: |
+          arena-data-${{ inputs.scope }}-
+          arena-data-${{ inputs.timeframe }}-
+          arena-data-

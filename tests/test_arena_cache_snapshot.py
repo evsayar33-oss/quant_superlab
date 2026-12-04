@@ -58,7 +58,8 @@ def test_arena_same_daily_key_for_restore_and_save_without_freshness_change():
     assert text.count(key)==2
     assert 'date -u +%Y%m%d' in text
     assert "LAB_CACHE_HOURS: '0'" in text
-    assert "steps.arena-cache.outputs.cache-hit != 'true'" in text
+    assert "steps.arena-cache.outputs.valid != 'true'" in text
+    assert "steps.shared-save.outputs.confirmed != 'true'" in text
     assert 'bash scripts/commit_arena.sh' in text
 
 

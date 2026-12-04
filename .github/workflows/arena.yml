@@ -64,9 +64,21 @@ jobs:
         if: steps.ready.outputs.go == 'true'
         id: cache-day
         run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
-      - name: Restore Arena data cache
-        if: steps.ready.outputs.go == 'true'
+      - name: Restore verified content or original Arena cache
         id: arena-cache
+        if: steps.ready.outputs.go == 'true'
+        uses: ./.github/actions/arena-content-restore
+        continue-on-error: true
+        with:
+          scope: ${{ matrix.timeframe }}-${{ matrix.side }}
+          timeframe: ${{ matrix.timeframe }}
+          day: ${{ steps.cache-day.outputs.day }}
+      - name: Isolate incomplete optional cache restore
+        if: steps.ready.outputs.go == 'true' && steps.arena-cache.outcome == 'failure'
+        run: python3 -m scripts.arena_content_cache quarantine
+      - name: Original cache recovery if optional restore failed
+        id: legacy-recovery
+        if: steps.ready.outputs.go == 'true' && steps.arena-cache.outcome == 'failure'
         uses: actions/cache/restore@v4
         with:
           path: data/cache
@@ -75,8 +87,8 @@ jobs:
             arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-
             arena-data-${{ matrix.timeframe }}-
             arena-data-
-      - name: Record restored cache contents
-        if: steps.ready.outputs.go == 'true' && steps.arena-cache.outputs.cache-matched-key != '' && steps.arena-cache.outputs.cache-hit != 'true'
+      - name: Record restored cache contents for legacy fallback
+        if: steps.ready.outputs.go == 'true' && steps.arena-cache.outputs.valid != 'true' && (steps.arena-cache.outputs.legacy-key != '' || steps.legacy-recovery.outputs.cache-matched-key != '')
         continue-on-error: true
         timeout-minutes: 2
         run: python3 scripts/arena_cache_snapshot.py capture "$RUNNER_TEMP/arena-cache-before"
@@ -105,17 +117,25 @@ jobs:
         run: |
           probe="$RUNNER_TEMP/repo-resource-$GITHUB_RUN_ID-$GITHUB_JOB/probe.py"
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
-      - name: Compare disposable cache after the book was persisted
-        if: success() && steps.ready.outputs.go == 'true' && steps.arena-cache.outputs.cache-hit != 'true'
+      - name: Publish one content-addressed snapshot after PAPER evidence is persisted
+        id: shared-save
+        if: success() && steps.ready.outputs.go == 'true' && (steps.arena-cache.outputs.valid != 'true' || steps.arena-cache.outputs.pointer-day != steps.cache-day.outputs.day)
+        uses: ./.github/actions/arena-content-save
+        continue-on-error: true
+        with:
+          scope: ${{ matrix.timeframe }}-${{ matrix.side }}
+          day: ${{ steps.cache-day.outputs.day }}
+      - name: Compare disposable cache only for legacy save fallback
+        if: success() && steps.ready.outputs.go == 'true' && steps.shared-save.outputs.confirmed != 'true' && (steps.arena-cache.outputs.valid != 'true' || steps.arena-cache.outputs.pointer-day != steps.cache-day.outputs.day) && steps.arena-cache.outputs.legacy-hit != 'true' && steps.legacy-recovery.outputs.cache-hit != 'true'
         id: arena-cache-compare
         continue-on-error: true
         timeout-minutes: 2
         env:
-          RESTORED_KEY: ${{ steps.arena-cache.outputs.cache-matched-key }}
+          RESTORED_KEY: ${{ steps.arena-cache.outputs.legacy-key || steps.legacy-recovery.outputs.cache-matched-key }}
           ARENA_CACHE_SCOPE: arena-data-${{ matrix.timeframe }}-${{ matrix.side }}-
         run: python3 scripts/arena_cache_snapshot.py compare "$RUNNER_TEMP/arena-cache-before"
-      - name: Save Arena snapshot only when not proven redundant
-        if: success() && steps.ready.outputs.go == 'true' && steps.arena-cache.outputs.cache-hit != 'true' && steps.arena-cache-compare.outputs.redundant != 'true'
+      - name: Original save route if new content cache was not confirmed
+        if: success() && steps.ready.outputs.go == 'true' && steps.shared-save.outputs.confirmed != 'true' && (steps.arena-cache.outputs.valid != 'true' || steps.arena-cache.outputs.pointer-day != steps.cache-day.outputs.day) && steps.arena-cache.outputs.legacy-hit != 'true' && steps.legacy-recovery.outputs.cache-hit != 'true' && steps.arena-cache-compare.outputs.redundant != 'true'
         uses: actions/cache/save@v4
         continue-on-error: true
         with:
