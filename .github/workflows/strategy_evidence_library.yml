@@ -41,6 +41,14 @@ on:
         description: Only source-reported positive evidence, not necessarily qualified
         type: boolean
         default: false
+      archive:
+        description: Search existing Guardian artifact receipts or archived ZIPs instead of native sources
+        type: boolean
+        default: false
+      archive_id:
+        description: Exact preserved GitHub Actions artifact ID (optional)
+        type: string
+        default: ''
       deep:
         description: Include historical SQLite/immutable archive replay
         type: boolean
@@ -77,6 +85,22 @@ jobs:
           assert not r['trade_authorized'] and not hit['trade_authorized_by_library']
           assert hit['source_status']['outcome']=='discovery_gate_failed'
           print('VERIFIED_REAL_ARCHIVE_STRATEGY_AND_NEGATIVE_OUTCOME',hit['verified_archive_detail']['record_sha256'])
+          PY
+      - name: Real previously archived Actions ZIP and provenance receipt
+        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/fix/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m research.portfolio_qualification.strategy_library search --repo quant_superlab --archive-id 15831670972 --out "$RUNNER_TEMP/real-guardian.json"
+          python - "$RUNNER_TEMP/real-guardian.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          assert len(r['sources_checked'])==1 and r['sources_checked'][0]['status']=='READ'
+          assert r['matching_records']==156
+          assert r['records'][0]['verified_guardian_archive_sha256']=='3428d317ada3b16be104214adfe73db36f6ce769478e9b88a4580aa75fb6e701'
+          assert not r['trade_authorized']
+          print('VERIFIED_REAL_ACTIONS_ARCHIVE',r['matching_records'])
           PY
   refresh-index:
     needs: tests
@@ -149,6 +173,8 @@ jobs:
           ASSET: ${{ inputs.asset }}
           POSITIVE: ${{ inputs.positive }}
           DEEP: ${{ inputs.deep }}
+          ARCHIVE: ${{ inputs.archive }}
+          ARCHIVE_ID: ${{ inputs.archive_id }}
         run: |
           set -euo pipefail
           ARGS=(--repo "$SELECT_REPO" --query "$QUERY" --out out/strategy_library/results.json --seconds 1200)
@@ -156,6 +182,8 @@ jobs:
           if test -n "$ASSET"; then ARGS+=(--asset "$ASSET"); fi
           if test "$POSITIVE" = true; then ARGS+=(--positive); fi
           if test "$DEEP" = true; then ARGS+=(--deep); fi
+          if test "$ARCHIVE" = true; then ARGS+=(--archive); fi
+          if test -n "$ARCHIVE_ID"; then ARGS+=(--archive-id "$ARCHIVE_ID"); fi
           python -m research.portfolio_qualification.strategy_library search "${ARGS[@]}"
           python - <<'PY'
           import json,os,collections

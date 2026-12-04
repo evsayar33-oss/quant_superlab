@@ -22,6 +22,7 @@ import statistics
 import tempfile
 import time
 import zlib
+import zipfile
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -43,23 +44,27 @@ PANEL = re.compile(r'paper-panel-\d{12}-\d{4}-([0-9a-f]{64})\.json')
 EAR_BRANCH = 'research/v18-adaptive-evidence'
 EAR_MANIFEST = 'research_archive/v18/ledger/archive_manifest.json'
 EAR_TAG = 'v18-evidence-archive-v1'
+GUARDIAN_TAG = re.compile(r'^evidence-archive-[0-9]+$')
+GUARDIAN_FILE = re.compile(r'^artifact-([0-9]+)\.(json|zip)$')
 MAX_DOCUMENT = 64*MIB
 MAX_RESULT_RECORD = 128*1024
 # These are source-owned evidence locations, not a new trading strategy.
 EXTRA = {
     'quant_superlab': {'research/full-grid-evidence': ('evidence/full_grid/receipts-', 'evidence/full_grid/catalog.json',
-                       'evidence/full_grid/progress.json','evidence/full_grid/coverage-audit.json','evidence/native_challenger/'),
+                       'evidence/full_grid/progress.json','evidence/full_grid/coverage-audit.json','evidence/native_challenger/','evidence/full_grid/factor-expansion/'),
                        '@default': ('decisions/evidence/',)},
     'temel_eaverse': {'@default': ('state/coverage_forward/events/', 'state/coverage_cross_v1/events/',
                                   'state/forward_ledger.jsonl', 'state/fusion_decisions.jsonl', 'research_manifest.json')},
     'early_accumulation_radar': {EAR_BRANCH: (EAR_MANIFEST, 'research_archive/v18/catalog.json'),
                                 'research/v18-forward-universe': ('research_archive/v18_forward_universe/',)},
     'global_capital_radar': {'@default': ('history/adaptive_results.json','history/adaptive_forward_ledger.json',
-                                         'history/adaptive_independent_ledger.json','history/native_research/forward_ledger.json')},
-    'bist_orderflow_quant': {'@default': ('backtest_report.json','VERIFY_RESULTS.json')},
+                                         'history/adaptive_independent_ledger.json','history/native_research/')},
+    'bist_orderflow_quant': {'@default': ('backtest_report.json','VERIFY_RESULTS.json'),
+                            'research/bist-short-history-forward': ('research_state/short_history/',)},
+    'h054_spot_bot': {'research/native-bitget-challenger': ('native-challenger/',)},
     'islem_onerisi_alarmi': {'@default': ('results/', 'reports/RESEARCH_REPORT.md')},
     'federal-incentive-radar': {'data': ('h083_',)},
-    'tier1_quant_terminal': {'reports': ('validation_reports/',)},
+    'tier1_quant_terminal': {'reports': ('validation_reports/',),'state': ('challenger_report.json',)},
 }
 # Do not index raw historical candles, cache, live order state beyond the
 # existing source-native contracts, or binary model blobs.
@@ -172,7 +177,52 @@ def forecast(points, threshold):
             'conservative_bytes_per_day':fast if slopes else None,'estimated_days':days}
 
 
-def catalog(api, previous=None, only='all'):
+def pages(api,path):
+    """Enumerate immutable archive transport metadata; no ZIP payload downloads."""
+    delim='&' if '?' in path else '?';page=1;seen=set()
+    while True:
+        rows=api.api(path+delim+'per_page=100&page='+str(page))
+        if not isinstance(rows,list):raise ValueError('ARCHIVE_PAGINATION_SCHEMA')
+        for r in rows:
+            if r['id'] in seen:raise ValueError('ARCHIVE_PAGINATION_DUPLICATE')
+            seen.add(r['id']);yield r
+        if len(rows)<100:return
+        page+=1
+
+
+def api_asset_sha(asset):
+    h=asset.get('digest') or ''
+    return required_sha(h.removeprefix('sha256:')) if h.startswith('sha256:') else None
+
+
+def guardian_sources(api,repo,archive_id=None):
+    path=repository_api(repo)+'/releases'
+    releases=[api.api(path+'/tags/evidence-archive-'+str(int(archive_id)//500))] if archive_id else pages(api,path)
+    for release in releases:
+        tag=release.get('tag_name','')
+        if not GUARDIAN_TAG.fullmatch(tag) or release.get('draft'):continue
+        assets=release.get('assets',[])
+        if len(assets)>=30:
+            assets=list(pages(api,repository_api(repo)+f'/releases/{release["id"]}/assets'))
+        pairs={}
+        for a in assets:
+            m=GUARDIAN_FILE.fullmatch(a.get('name',''))
+            if m and a.get('state')=='uploaded':
+                if int(m[1])//500!=int(tag.split('-')[-1]):raise ValueError('GUARDIAN_ARCHIVE_BUCKET')
+                pairs.setdefault(m[1],{})[m[2]]=a
+        for aid,pair in sorted(pairs.items()):
+            if archive_id and aid!=archive_id:continue
+            if set(pair)!={'json','zip'}:continue  # no completed receipt yet
+            z,r=pair['zip'],pair['json']
+            yield {'kind':'guardian_archive','repo':repo,'archive_id':aid,'tag':tag,
+                   'name':z['name'],'bytes':z['size'],'sha256':api_asset_sha(z),
+                   'url':f'https://github.com/{OWNER}/{repo}/releases/download/{tag}/{z["name"]}',
+                   'receipt_name':r['name'],'receipt_bytes':r['size'],'receipt_sha256':api_asset_sha(r),
+                   'receipt_url':f'https://github.com/{OWNER}/{repo}/releases/download/{tag}/{r["name"]}',
+                   'created_at':z.get('created_at'),'integrity':'metadata_only_until_verified_query'}
+
+
+def catalog(api, previous=None, only='all', include_guardian=False):
     sources=[];projects=[];series=(previous or {}).get('capacity_series',{});new_series={}
     for repo, specs in NATIVE_SOURCES.items():
         if only!='all' and only!=repo:continue
@@ -209,6 +259,13 @@ def catalog(api, previous=None, only='all'):
                     if not items:project['errors'].append({'status':'NO_'+kind.upper()});continue
                     a=items[-1];sha=pattern.fullmatch(a['name']).group(2 if kind=='eaverse_checkpoint' else 1)
                     sources.append(release_locator(repo,'research-state-v1',a,sha,kind))
+            if include_guardian:
+                try:
+                    sources.extend(guardian_sources(api,repo))
+                except (OSError,ValueError,KeyError) as exc:
+                    project['errors'].append({'status':'GUARDIAN_ARCHIVE_METADATA_INCOMPLETE','detail':type(exc).__name__})
+                    current={s.get('archive_id') for s in sources if s['repo']==repo}
+                    sources.extend({**s,'stale_last_verified':True} for s in (previous or {}).get('sources',[]) if s['repo']==repo and s.get('kind')=='guardian_archive' and s['archive_id'] not in current)
             # Current guardian already measures storage; preserve only bounded
             # numeric samples, not raw reports or private usage in this index.
             try:
@@ -494,13 +551,79 @@ def ear_batches(api,manifest,manifest_loc,tmp):
     if parts:raise ValueError('EAR_FRAGMENT_INCOMPLETE')
 
 
-def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900):
+def guardian_receipt(receipt,loc):
+    a=receipt['artifact'];sha=required_sha(receipt['sha256'])
+    if (str(a['id'])!=loc['archive_id'] or receipt['repository']!=OWNER+'/'+loc['repo']
+            or receipt['release_tag']!=loc['tag'] or receipt['round_trip_verified'] is not True
+            or receipt['bytes']!=loc['bytes'] or a['size_in_bytes']!=loc['bytes']
+            or (loc.get('sha256') and sha!=loc['sha256'])):
+        raise ValueError('GUARDIAN_RECEIPT_IDENTITY')
+    return sha
+
+
+def read_guardian_zip(path,receipt,loc,search,status,tmp,deadline):
+    """No extractall, no trusted paths, bounded extraction; CRC + archive SHA."""
+    incomplete=[];name=str(receipt['artifact'].get('name','artifact'))
+    with zipfile.ZipFile(path) as z:
+        for i,m in enumerate(z.infolist()):
+            if time.monotonic()>deadline:
+                status['status']='PARTIAL_QUERY_TIME_BUDGET';return
+            if m.is_dir():continue
+            if not m.filename.endswith(EXT):continue
+            if m.file_size>MAX_DOCUMENT:
+                incomplete.append({'member':m.filename,'status':'DEFERRED_DOCUMENT_CAPACITY'});continue
+            if m.filename.startswith('/') or '..' in Path(m.filename).parts:
+                incomplete.append({'member':m.filename,'status':'UNSAFE_MEMBER_NAME'});continue
+            member=tmp/f'member-{i}'
+            try:
+                if m.file_size>ev.available_bytes(member):raise ValueError('MEASURED_DISK_CAPACITY')
+                with z.open(m) as src,member.open('xb') as f:
+                    n=0
+                    while chunk:=src.read(1024*1024):
+                        n+=len(chunk)
+                        if n>m.file_size:raise ValueError('ZIP_MEMBER_SIZE')
+                        f.write(chunk)
+                if n!=m.file_size:raise ValueError('ZIP_MEMBER_SIZE')
+                for ptr,row in document_records(member,m.filename):
+                    search.add(row,f'{name}/{m.filename}::{ptr}',loc,{'verified_guardian_archive_sha256':receipt['sha256'],
+                               'artifact_id':loc['archive_id'],'artifact_name':name,'artifact_workflow_run':receipt['artifact'].get('workflow_run')})
+                    status['records_scanned']+=1
+                    if time.monotonic()>deadline:
+                        status['status']='PARTIAL_QUERY_TIME_BUDGET';return
+            except (OSError,ValueError,TypeError,RuntimeError,zipfile.BadZipFile) as exc:
+                incomplete.append({'member':m.filename,'status':type(exc).__name__})
+            finally:member.unlink(missing_ok=True)
+    if incomplete:status.update(status='PARTIAL_ARCHIVE_MEMBERS',deferred_members=incomplete[:100],deferred_count=len(incomplete))
+
+
+def query_guardian_archive(api,loc,search,status,tmp,deadline,deep):
+    if not loc.get('receipt_sha256'):
+        status['status']='GUARDIAN_RECEIPT_ASSET_HASH_UNAVAILABLE';return
+    p=tmp/'receipt.json'
+    if loc['receipt_bytes']>MAX_DOCUMENT:raise ValueError('GUARDIAN_RECEIPT_CAPACITY')
+    api.download(loc['receipt_url'],p,loc['receipt_bytes'],sha=loc['receipt_sha256'])
+    receipt=json.loads(p.read_bytes());sha=guardian_receipt(receipt,loc)
+    verified={**loc,'sha256':sha,'integrity':'verified_guardian_receipt','artifact_name':receipt['artifact'].get('name')}
+    if not deep:
+        search.add(receipt,'/guardian_receipt',verified)
+        status['records_scanned']=1;status['status']='RECEIPT_ONLY_ARCHIVE_NOT_READ';return
+    archive=tmp/'artifact.zip'
+    api.download(loc['url'],archive,loc['bytes'],sha=sha)
+    read_guardian_zip(archive,receipt,verified,search,status,tmp,deadline)
+
+
+def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900,archive=False,archive_id=None):
     if repo in PRIVATE:raise ValueError('PRIVATE_REPOSITORY_USE_LOCAL_QUERY')
     if repo!='all' and repo not in NATIVE_SOURCES:raise ValueError('UNKNOWN_REPO')
     started=time.monotonic()
     sources=[s for s in cat['sources'] if repo=='all' or s['repo']==repo]
     # Exact deep searches first, then bounded native snapshots. No bulk
     # archives are mirrored into the catalog or retained in the runner cache.
+    if archive_id:
+        sources=[s for s in sources if s.get('archive_id')==archive_id]
+        if not sources:search.stats.append({'source':{'repo':repo,'archive_id':archive_id},'status':'ARCHIVE_ID_NOT_IN_INDEX'})
+    elif archive:sources=[s for s in sources if s['kind']=='guardian_archive']
+    else:sources=[s for s in sources if s['kind']!='guardian_archive']
     sources.sort(key=lambda s:0 if s['kind']=='eaverse_checkpoint' or s.get('path')==EAR_MANIFEST else 1)
     for loc in sources:
         if time.monotonic()-started>seconds:
@@ -509,6 +632,8 @@ def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900):
         try:
             with tempfile.TemporaryDirectory() as d:
                 tmp=Path(d);path=tmp/'source'
+                if loc['kind']=='guardian_archive':
+                    query_guardian_archive(api,loc,search,status,tmp,started+seconds,deep or bool(archive_id));continue
                 if loc['kind']=='eaverse_checkpoint':
                     if not deep:status['status']='DEEP_QUERY_REQUIRED';continue
                     archive=tmp/('checkpoint.sqlite.'+loc['name'].rsplit('.',1)[1]);api.download(loc['url'],archive,loc['bytes'],sha=loc['sha256'])
@@ -535,7 +660,7 @@ def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900):
                 for ptr,row in document_records(path,loc.get('path',loc.get('name','source.json'))):
                     search.add(row,ptr,loc);status['records_scanned']+=1
                     if time.monotonic()-started>seconds:status['status']='PARTIAL_QUERY_TIME_BUDGET';break
-        except (OSError,ValueError,KeyError,TypeError,sqlite3.Error,OverflowError) as exc:
+        except (OSError,ValueError,KeyError,TypeError,sqlite3.Error,OverflowError,zipfile.BadZipFile) as exc:
             status.update(status='SOURCE_READ_FAILED_OR_INCOMPLETE',error=type(exc).__name__+': '+str(exc)[:160])
     return search.report()
 
@@ -567,18 +692,23 @@ def local_query(root,repo,search):
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['index','search','local-search'])
     p.add_argument('--out',type=Path,required=True);p.add_argument('--catalog',type=Path);p.add_argument('--previous',type=Path)
-    p.add_argument('--paged',action='store_true');p.add_argument('--repo',default='all');p.add_argument('--query',default='');p.add_argument('--id');p.add_argument('--asset');p.add_argument('--positive',action='store_true');p.add_argument('--deep',action='store_true');p.add_argument('--limit',type=int,default=25);p.add_argument('--seconds',type=int,default=900);p.add_argument('--root',type=Path)
+    p.add_argument('--paged',action='store_true');p.add_argument('--repo',default='all');p.add_argument('--query',default='');p.add_argument('--id');p.add_argument('--asset');p.add_argument('--positive',action='store_true');p.add_argument('--deep',action='store_true');p.add_argument('--limit',type=int,default=25);p.add_argument('--seconds',type=int,default=900);p.add_argument('--root',type=Path);p.add_argument('--archive',action='store_true');p.add_argument('--archive-id')
     a=p.parse_args();api=GitHub(os.getenv('GH_TOKEN'))
     if not 1<=a.limit<=100 or not 1<=a.seconds<=1800:raise ValueError('QUERY_BUDGET')
-    if a.action=='index':result=catalog(api,load_index(a.previous) if a.previous and a.previous.is_file() else None,a.repo)
+    if a.archive_id and not re.fullmatch(r'[0-9]+',a.archive_id):raise ValueError('INVALID_ARCHIVE_ID')
+    if a.action=='index':result=catalog(api,load_index(a.previous) if a.previous and a.previous.is_file() else None,a.repo,include_guardian=True)
     else:
         s=Search(a.query,a.id,a.positive,a.limit)
         if a.action=='local-search':
             if not a.root:raise ValueError('LOCAL_ROOT_REQUIRED')
             result=local_query(a.root,a.repo,s)
         else:
-            cat=load_index(a.catalog) if a.catalog else catalog(api,only=a.repo)
-            result=scan(api,cat,s,a.repo,a.deep or bool(a.id),a.asset,a.seconds)
+            if a.catalog:cat=load_index(a.catalog)
+            elif a.archive_id and a.repo!='all':
+                if a.repo in PRIVATE or a.repo not in NATIVE_SOURCES:raise ValueError('PRIVATE_OR_UNKNOWN_SOURCE')
+                cat={'sources':list(guardian_sources(api,a.repo,a.archive_id))}
+            else:cat=catalog(api,only=a.repo,include_guardian=a.archive or bool(a.archive_id))
+            result=scan(api,cat,s,a.repo,a.deep or bool(a.id),a.asset,a.seconds,a.archive,a.archive_id)
     a.out.parent.mkdir(parents=True,exist_ok=True)
     if a.action=='index' and a.paged:write_catalog(result,a.out)
     else:a.out.write_bytes(canonical(result)+b'\n')
