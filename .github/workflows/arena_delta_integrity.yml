@@ -3,6 +3,7 @@ on:
   push:
     branches: [main, 'fix/research-capacity-*']
     paths:
+      - '.github/actions/arena-confirm-cache/action.yml'
       - '.github/actions/arena-delta-*/action.yml'
       - '.github/actions/arena-disposable-*/action.yml'
       - '.github/workflows/arena_delta_integrity.yml'
@@ -11,6 +12,7 @@ on:
       - 'tests/test_arena*delta*.py'
   pull_request:
     paths:
+      - '.github/actions/arena-confirm-cache/action.yml'
       - '.github/actions/arena-delta-*/action.yml'
       - '.github/actions/arena-disposable-*/action.yml'
       - '.github/workflows/arena_delta_integrity.yml'
@@ -142,6 +144,54 @@ jobs:
         run: |
           test "$VALID" = true && test "$DIGEST" = "$EXPECTED"
           cmp data/cache/fixture.csv "$RUNNER_TEMP/fallback-original/fixture.csv"
+  real-window-smoke:
+    # Exact production content keys from the failed 1d migration, not a
+    # prefix that could pick a branch/PR's deliberately tiny fixture. These
+    # disposable objects eventually expire; absence is reported honestly.
+    if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/cache/restore@v4
+        id: target
+        with:
+          path: data/cache
+          key: arena-data-1d-content-v1-433dda3e291dc603caaa03ee8b6afbd2973baaaf9d1cd3c555fc346e582815d4
+      - name: Retain exact production target only
+        if: steps.target.outputs.cache-hit == 'true'
+        run: mv data/cache "$RUNNER_TEMP/window-target"
+      - uses: actions/cache/restore@v4
+        id: base
+        if: steps.target.outputs.cache-hit == 'true'
+        with:
+          path: data/cache
+          key: arena-data-1d-content-v1-976c143195a6805b8960432e5064ca79189ad78245fbb5b99265e2a648589f5a
+      - name: Read-only actual large unequal-scope cache round trip
+        env:
+          BASE_HIT: ${{ steps.base.outputs.cache-hit }}
+          TARGET_HIT: ${{ steps.target.outputs.cache-hit }}
+        run: |
+          if [[ "$BASE_HIT" != true || "$TARGET_HIT" != true ]]; then
+            echo 'ARENA_DELTA_REAL_SMOKE status=NO_VERIFIED_SEED'
+            exit 0
+          fi
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from scripts.arena_cache_delta import archive, patch, recover, unpack
+          root=Path(os.environ['RUNNER_TEMP'])
+          base=root/'smoke-base.tar';target=root/'smoke-target.tar';d=root/'smoke.zst';restored=root/'smoke-restored.tar'
+          base_sha='976c143195a6805b8960432e5064ca79189ad78245fbb5b99265e2a648589f5a'
+          target_sha='433dda3e291dc603caaa03ee8b6afbd2973baaaf9d1cd3c555fc346e582815d4'
+          assert archive(Path('data/cache'),base)==base_sha
+          assert archive(root/'window-target',target)==target_sha
+          assert base.stat().st_size==70451200 and target.stat().st_size==71782400
+          patch(base,target,d);recover(base,d,restored)
+          unpack(restored,root/'smoke-restored',target_sha)
+          print(f'ARENA_DELTA_REAL_SMOKE status=ROUNDTRIP_VERIFIED base_bytes={base.stat().st_size} target_bytes={target.stat().st_size} patch_bytes={d.stat().st_size}')
+          PY
   migrate:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest

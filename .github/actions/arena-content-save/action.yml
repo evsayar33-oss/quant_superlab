@@ -39,28 +39,26 @@ runs:
       with:
         path: data/cache
         key: ${{ steps.prepare.outputs.key }}
-    - uses: actions/cache/restore@v4
+    - uses: ./.github/actions/arena-confirm-cache
       id: confirm
       if: steps.prepare.outputs.key != ''
       continue-on-error: true
       with:
         path: data/cache
         key: ${{ steps.prepare.outputs.key }}
-        lookup-only: true
     - uses: actions/cache/save@v4
       if: steps.confirm.outputs.cache-hit == 'true'
       continue-on-error: true
       with:
         path: data/arena-cache-pointer
         key: ${{ steps.prepare.outputs.pointer_key }}
-    - uses: actions/cache/restore@v4
+    - uses: ./.github/actions/arena-confirm-cache
       id: confirm-pointer
       if: steps.confirm.outputs.cache-hit == 'true'
       continue-on-error: true
       with:
         path: data/arena-cache-pointer
         key: ${{ steps.prepare.outputs.pointer_key }}
-        lookup-only: true
     - id: result
       shell: bash
       env:

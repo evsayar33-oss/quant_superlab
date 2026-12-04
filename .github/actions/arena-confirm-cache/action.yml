@@ -1,0 +1,50 @@
+name: Confirm immutable Arena cache with bounded visibility retries
+inputs:
+  path: {description: Exact original cache path, required: true}
+  key: {description: Exact immutable key, required: true}
+outputs:
+  cache-hit: {description: Exact cache key is visible, value: '${{ steps.result.outputs.hit }}'}
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@v4
+      id: first
+      continue-on-error: true
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+        lookup-only: true
+    - if: steps.first.outputs.cache-hit != 'true'
+      shell: bash
+      run: sleep 2
+    - uses: actions/cache/restore@v4
+      id: second
+      if: steps.first.outputs.cache-hit != 'true'
+      continue-on-error: true
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+        lookup-only: true
+    - if: steps.first.outputs.cache-hit != 'true' && steps.second.outputs.cache-hit != 'true'
+      shell: bash
+      run: sleep 5
+    - uses: actions/cache/restore@v4
+      id: third
+      if: steps.first.outputs.cache-hit != 'true' && steps.second.outputs.cache-hit != 'true'
+      continue-on-error: true
+      with:
+        path: ${{ inputs.path }}
+        key: ${{ inputs.key }}
+        lookup-only: true
+    - id: result
+      shell: bash
+      env:
+        FIRST: ${{ steps.first.outputs.cache-hit }}
+        SECOND: ${{ steps.second.outputs.cache-hit }}
+        THIRD: ${{ steps.third.outputs.cache-hit }}
+      run: |
+        if [[ "$FIRST" == true || "$SECOND" == true || "$THIRD" == true ]]; then
+          echo 'hit=true' >> "$GITHUB_OUTPUT"
+        else
+          echo 'hit=false' >> "$GITHUB_OUTPUT"
+        fi

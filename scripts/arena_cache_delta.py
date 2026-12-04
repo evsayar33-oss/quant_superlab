@@ -79,7 +79,12 @@ def unpack(source, root, expected):
 def zstd(*args):
     def limit():
         resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_TAR, MAX_TAR))
-    subprocess.run(['zstd', '-q', '-T1', '-M1024', *map(str, args)], check=True, timeout=MAX_SECONDS, preexec_fn=limit)
+        # The CLI's -M flag in patch mode incorrectly clamps the decoder's
+        # window to the smaller reference size on actual growing Arena data.
+        # Bound the independent process instead; no unbounded output or RAM.
+        cap = 3 * 1024**3
+        resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+    subprocess.run(['zstd', '-q', '-T1', *map(str, args)], check=True, timeout=MAX_SECONDS, preexec_fn=limit)
 
 
 def compress(source, dest):
@@ -97,7 +102,9 @@ def recover(base, delta, dest):
     # decoding; never trust a delta merely because the codec exited successfully.
     if Path(base).stat().st_size > MAX_TAR or Path(delta).stat().st_size > MAX_TAR:
         raise ValueError('patch input exceeds bound')
-    zstd('-d', '--patch-from=' + str(base), '-f', delta, '-o', dest)
+    # The target may be larger than its base. Permit a 1 GiB frame window
+    # (both input and output remain bounded below 576 MiB).
+    zstd('-d', '--patch-from=' + str(base), '--long=30', '-f', delta, '-o', dest)
     if Path(dest).stat().st_size > MAX_TAR:
         raise ValueError('patch output exceeds bound')
 
