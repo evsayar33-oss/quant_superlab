@@ -47,6 +47,17 @@ class DeltaCacheTests(unittest.TestCase):
                 i=tarfile.TarInfo('../bad');f.addfile(i)
             with self.assertRaises(ValueError): unpack(root/'bad.tar',root/'bad','0'*64)
 
+    def test_publication_requires_exact_bounded_confirmation(self):
+        root=Path(__file__).resolve().parents[1]/'.github'/'actions'
+        confirm=(root/'arena-confirm-cache'/'action.yml').read_text()
+        self.assertEqual(confirm.count('lookup-only: true'),3)
+        self.assertIn('sleep 2',confirm);self.assertIn('sleep 5',confirm)
+        self.assertNotIn('restore-keys:',confirm)
+        for name in ('arena-delta-save','arena-content-save'):
+            text=(root/name/'action.yml').read_text()
+            self.assertIn('uses: ./.github/actions/arena-confirm-cache',text)
+            self.assertIn('confirmed=false',text)
+
     def test_comparison_requires_all_scope_seeds(self):
         with tempfile.TemporaryDirectory() as t:
             with self.assertRaises(ValueError): benchmark(Path(t),Path(t)/'output.json')
