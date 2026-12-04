@@ -73,3 +73,9 @@ Eski quant_lab belgesi: [`docs/QUANT_LAB.md`](docs/QUANT_LAB.md). ICT belgesi: [
 - Kapasite uyarı tahmini: son 14 gerçek ölçüm, Theil–Sen medyan büyüme ve son hızlı artıştan muhafazakâr tahmin. Tahmin mutlak garanti değildir; uyarı öncesi kayıpsız bölümleme veya çalışan indeks üzerinde iyileştirme yapılır. Ücretli limit değişikliği yapmaz.
 
 - Guardian tarafından daha önce doğrulanmış Actions artifact ZIP + JSON makbuzları da günlük katalogda listelenir; ZIP verisi Git'e kopyalanmaz. `archive=true, deep=false` makbuzları; `archive_id` belirli özgün arşiv içindeki desteklenen kayıtları SHA-256 ve ZIP CRC kontrolüyle sorgular. Arşivlenmeden süresi dolan sonuçlar bulunmuş sayılmaz. Büyük/okunamayan üyeler açıkça ertelenir.
+
+### Kaynak-duyarlı araştırma döngüsü
+
+- Exact full grid mevcut günlük koşuda her zaman dilimi için gerçek paneli bir kez yükler; full grid, factor expansion ve challenger aynı kaynak anını kullanır. Eski katalog kimlikleri, ilerleme imleçleri, makbuzlar, maliyet ve karar kapıları değişmez.
+- Güncel ve eksiksiz Guardian ölçümü + ölçülen RAM/disk marjı varsa toplam en fazla 360 saniye ek grid bütçesi, geride kalan kapsamların doğrulanmış ziyaret sayısına göre dağıtılır. Her kapsamın önceki 60 saniyesi korunur; kapsam başına en fazla 180 saniye. Faktör/challenger bütçesi de ölçüme bağlı olarak 15→30 saniye olur. Eksik/eski Guardian veya yetersiz marjda önceki bütçe korunur; kritik fiziksel baskıda çalışma kanıtı korunarak açık hata verilir.
+- [Gerçek çalışma maliyeti ve kapsam makbuzu](../../blob/research/full-grid-evidence/evidence/full_grid/research-cycle-latest.json): veri yükleme sayısı, ayrılan süre, tamamlanan yeni ve tekrarlanan deneyler, kaynak durumu, gerçek zaman ve kaynak ölçümü. Başarı ya da PAPER/LIVE kabulü değildir; ücretli limit veya ilave zamanlayıcı açılmaz.

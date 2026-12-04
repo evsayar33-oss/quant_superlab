@@ -4,8 +4,10 @@ on:
   schedule:
     - cron: '25 4 * * *'
   push:
-    branches: [main]
+    branches: [main, 'fix/research-capacity-*']
     paths:
+      - 'lab/research_cycle.py'
+      - 'tests/test_research_cycle.py'
       - 'lab/full_grid.py'
       - 'lab/factor_expansion.py'
       - 'lab/native_challenger_grid.py'
@@ -19,6 +21,8 @@ on:
       - 'config/universes.yaml'
   pull_request:
     paths:
+      - 'lab/research_cycle.py'
+      - 'tests/test_research_cycle.py'
       - 'lab/full_grid.py'
       - 'lab/factor_expansion.py'
       - 'lab/native_challenger_grid.py'
@@ -32,7 +36,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('exact-full-grid-validation-{0}', github.ref) || 'exact-full-grid-evidence' }}
+  group: ${{ github.ref != 'refs/heads/main' && format('exact-full-grid-validation-{0}', github.ref) || 'exact-full-grid-evidence' }}
   cancel-in-progress: false
 jobs:
   full-grid:
@@ -41,7 +45,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -52,18 +56,19 @@ jobs:
           python -m unittest discover -s tests -p test_full_grid_coverage_audit.py -v
           python -m unittest discover -s tests -p test_factor_expansion.py -v
           python -m unittest discover -s tests -p test_native_challenger_grid.py -v
+          python -m unittest discover -s tests -p test_research_cycle.py -v
       - name: Choose daily disposable cache generation (UTC)
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         id: cache-day
         run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: data/cache
           key: full-grid-candles-${{ steps.cache-day.outputs.day }}
           restore-keys: full-grid-candles-
       - name: Restore independent evidence branch
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           set -euo pipefail
@@ -78,24 +83,32 @@ jobs:
           fi
           mkdir -p "$STATE/evidence/full_grid"
           echo "GRID_STATE=$STATE" >> "$GITHUB_ENV"
-      - name: Freeze all configured ranks and advance native research
-        if: github.event_name != 'pull_request'
-        env:
-          LAB_CACHE_HOURS: '0'
+      - name: Read latest measured Guardian capacity (read-only)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
-          python -m lab.factor_expansion --out "$GRID_STATE/evidence/full_grid" --seconds 60 | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Execute new native challenger grid (retrospective; no orders)
-        if: github.event_name != 'pull_request'
+          REPORT="$RUNNER_TEMP/grid-guardian.json"
+          if git fetch --depth=1 origin refs/heads/ops-health; then
+            git show FETCH_HEAD:repository-health.json > "$REPORT" || rm -f "$REPORT"
+          fi
+          echo "GRID_GUARDIAN=$REPORT" >> "$GITHUB_ENV"
+      - name: Advance all independent engines on one native panel per timeframe
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          LAB_CACHE_HOURS: '0'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/native-challenger-receipts" "$RUNNER_TEMP/native-challenger-state"
           if test -d "$GRID_STATE/evidence/native_challenger"; then
             cp -a "$GRID_STATE/evidence/native_challenger/." "$RUNNER_TEMP/native-challenger-state/"
           fi
-          python -m lab.native_challenger_grid --out "$RUNNER_TEMP/native-challenger-state" --receipts "$RUNNER_TEMP/native-challenger-receipts" | tee -a "$GITHUB_STEP_SUMMARY"
+          python -m lab.research_cycle --out "$GRID_STATE/evidence/full_grid" \
+            --challenger-state "$RUNNER_TEMP/native-challenger-state" \
+            --challenger-receipts "$RUNNER_TEMP/native-challenger-receipts" \
+            --guardian-report "$GRID_GUARDIAN" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Preserve bounded detailed challenger receipts outside git
-        if: github.event_name != 'pull_request'
+        id: challenger_artifact
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.GRID_STATE != ''
         uses: actions/upload-artifact@v4
         with:
           name: native-challenger-${{ github.run_id }}
@@ -103,17 +116,19 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
       - name: Checkpoint challenger cursor only after artifact preservation
-        if: success() && github.event_name != 'pull_request'
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && steps.challenger_artifact.outcome == 'success' && env.GRID_STATE != ''
         run: |
-          mkdir -p "$GRID_STATE/evidence/native_challenger"
-          cp -a "$RUNNER_TEMP/native-challenger-state/." "$GRID_STATE/evidence/native_challenger/"
+          if test -d "$RUNNER_TEMP/native-challenger-state"; then
+            mkdir -p "$GRID_STATE/evidence/native_challenger"
+            cp -a "$RUNNER_TEMP/native-challenger-state/." "$GRID_STATE/evidence/native_challenger/"
+          fi
       - name: Audit research receipts without changing catalog identity
-        if: always() && github.event_name != 'pull_request' && env.GRID_STATE != ''
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.GRID_STATE != ''
         run: |
           set -euo pipefail
           python -m lab.full_grid_coverage_audit --root "$GRID_STATE/evidence/full_grid" --out "$GRID_STATE/evidence/full_grid/coverage-audit.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Persist research evidence only
-        if: always() && github.event_name != 'pull_request' && env.GRID_STATE != ''
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.GRID_STATE != ''
         run: |
           set -euo pipefail
           git -C "$GRID_STATE" config user.name 'github-actions[bot]'

@@ -51,7 +51,7 @@ MAX_RESULT_RECORD = 128*1024
 # These are source-owned evidence locations, not a new trading strategy.
 EXTRA = {
     'quant_superlab': {'research/full-grid-evidence': ('evidence/full_grid/receipts-', 'evidence/full_grid/catalog.json',
-                       'evidence/full_grid/progress.json','evidence/full_grid/coverage-audit.json','evidence/native_challenger/','evidence/full_grid/factor-expansion/'),
+                       'evidence/full_grid/progress.json','evidence/full_grid/coverage-audit.json','evidence/full_grid/research-cycle-latest.json','evidence/native_challenger/','evidence/full_grid/factor-expansion/'),
                        '@default': ('decisions/evidence/',)},
     'temel_eaverse': {'@default': ('state/coverage_forward/events/', 'state/coverage_cross_v1/events/',
                                   'state/forward_ledger.jsonl', 'state/fusion_decisions.jsonl', 'research_manifest.json')},
