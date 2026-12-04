@@ -1,0 +1,174 @@
+name: Strategy evidence library (READ ONLY RESEARCH)
+on:
+  schedule:
+    - cron: '17 7 * * *'
+  push:
+    branches: [main, 'fix/**']
+    paths:
+      - '.github/workflows/strategy_evidence_library.yml'
+      - 'research/portfolio_qualification/strategy_library.py'
+      - 'research/portfolio_qualification/test_strategy_library.py'
+  pull_request:
+    paths:
+      - '.github/workflows/strategy_evidence_library.yml'
+      - 'research/portfolio_qualification/strategy_library.py'
+      - 'research/portfolio_qualification/test_strategy_library.py'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Refresh index or search evidence
+        type: choice
+        options: [search, index]
+        default: search
+      repo:
+        description: Public source repository or all (private US F1 uses local query)
+        type: choice
+        options: [all, eaverse, early_accumulation_radar, quant_superlab, temel_eaverse, global_capital_radar, federal-incentive-radar, tier1_quant_terminal, bist_orderflow_quant, h054_spot_bot, islem_onerisi_alarmi]
+        default: all
+      query:
+        description: Space-separated asset, method, direction or evidence terms
+        type: string
+        default: ''
+      id:
+        description: Exact strategy, hypothesis or rule identity (includes deep archive lookup)
+        type: string
+        default: ''
+      asset:
+        description: Eaverse exact asset identity, e.g. CRYPTO:BTC-USD (optional)
+        type: string
+        default: ''
+      positive:
+        description: Only source-reported positive evidence, not necessarily qualified
+        type: boolean
+        default: false
+      deep:
+        description: Include historical SQLite/immutable archive replay
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('strategy-index-pr-{0}', github.ref) || (github.event_name == 'workflow_dispatch' && inputs.action == 'search' && format('strategy-search-{0}',github.run_id) || 'strategy-evidence-index') }}
+  cancel-in-progress: false
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest research.portfolio_qualification.test_strategy_library -v
+      - name: Real archived strategy retrieval (branch and PR, no writes)
+        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/fix/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m research.portfolio_qualification.strategy_library search --repo eaverse --asset CRYPTO:BTC-USD --id afa7bfcd356f24a5b41bd91017e614790cf8aafa7f54fcfa1cb9b579f3940943 --deep --out "$RUNNER_TEMP/real-evidence.json"
+          python - "$RUNNER_TEMP/real-evidence.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          hit=next(x for x in r['records'] if x.get('verified_archive_detail'))
+          assert hit['verified_archive_detail']['record']['spec']['rules']==[['sma',200]]
+          assert not r['trade_authorized'] and not hit['trade_authorized_by_library']
+          assert hit['source_status']['outcome']=='discovery_gate_failed'
+          print('VERIFIED_REAL_ARCHIVE_STRATEGY_AND_NEGATIVE_OUTCOME',hit['verified_archive_detail']['record_sha256'])
+          PY
+  refresh-index:
+    needs: tests
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.action == 'index')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore and refresh compact source locator index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          BRANCH='research/strategy-evidence-index'
+          ROOT="$RUNNER_TEMP/strategy-evidence-index"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git fetch --depth=1 origin "refs/heads/$BRANCH"
+            git worktree add --detach "$ROOT" FETCH_HEAD
+          else
+            git worktree add --detach "$ROOT" HEAD
+          fi
+          P="$ROOT/evidence/strategy_library/catalog.json"
+          python -m research.portfolio_qualification.strategy_library index --paged --previous "$P" --out "$P.next"
+          python - "$P.next" <<'PY'
+          import json,sys,pathlib
+          p=pathlib.Path(sys.argv[1]);r=json.loads(p.read_bytes())
+          assert len(r['projects'])==11 and not r['private_research_included'] and not r['trade_authorized']
+          from research.portfolio_qualification.strategy_library import load_index
+          expanded=load_index(p)
+          assert all(x['repo']!='us_f1_bot' for x in expanded['sources'])
+          assert len({x['repo'] for x in expanded['sources']})==10, 'incomplete public index; preserve prior verified catalog'
+          assert p.stat().st_size<=2*1024*1024, 'index requires partitioning before exceeding bounded size'
+          PY
+          mv "$P.next" "$P"
+          git -C "$ROOT" config user.name 'github-actions[bot]'
+          git -C "$ROOT" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$ROOT" add evidence/strategy_library/catalog.json evidence/strategy_library/sources
+          if git -C "$ROOT" diff --cached --quiet; then
+            echo 'NO_NEW_SOURCE_LOCATORS'
+          else
+            git -C "$ROOT" commit -m 'research: update source locator catalog [skip ci]'
+            git -C "$ROOT" push origin HEAD:refs/heads/research/strategy-evidence-index
+          fi
+  search:
+    needs: tests
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.action == 'search'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read verified native records without copying source archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SELECT_REPO: ${{ inputs.repo }}
+          QUERY: ${{ inputs.query }}
+          IDENTITY: ${{ inputs.id }}
+          ASSET: ${{ inputs.asset }}
+          POSITIVE: ${{ inputs.positive }}
+          DEEP: ${{ inputs.deep }}
+        run: |
+          set -euo pipefail
+          ARGS=(--repo "$SELECT_REPO" --query "$QUERY" --out out/strategy_library/results.json --seconds 1200)
+          if test -n "$IDENTITY"; then ARGS+=(--id "$IDENTITY"); fi
+          if test -n "$ASSET"; then ARGS+=(--asset "$ASSET"); fi
+          if test "$POSITIVE" = true; then ARGS+=(--positive); fi
+          if test "$DEEP" = true; then ARGS+=(--deep); fi
+          python -m research.portfolio_qualification.strategy_library search "${ARGS[@]}"
+          python - <<'PY'
+          import json,os,collections
+          r=json.load(open('out/strategy_library/results.json'))
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+              f.write('## Strategy evidence (no new acceptance or orders)\n')
+              f.write(f"Matches: {r['matching_records']}; returned: {r['returned_records']}; truncated: {r['results_truncated']}\n\n")
+              f.write(str(dict(collections.Counter(x['status'] for x in r['sources_checked'])))+'\n')
+              for row in r['records']:
+                  f.write(f"- {row['source']['repo']} · {row['classification']} · `{row['record_sha256']}`\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: strategy-evidence-query-${{ github.run_id }}
+          path: out/strategy_library/results.json
+          retention-days: 7
