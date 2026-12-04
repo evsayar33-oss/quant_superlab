@@ -69,7 +69,7 @@ class CacheTests(unittest.TestCase):
         self.assertIn("LAB_CACHE_HOURS: '0'", arena)
         self.assertIn('Original cache recovery if optional restore failed', arena)
         self.assertIn('Original save route if new content cache was not confirmed', arena)
-        self.assertLess(arena.index('Persist only this book'), arena.index('Publish one content-addressed snapshot'))
+        self.assertLess(arena.index('Persist only this book'), arena.index('Publish one verified delta or full snapshot'))
         self.assertIn('steps.shared-save.outputs.confirmed != \'true\'', arena)
 
 

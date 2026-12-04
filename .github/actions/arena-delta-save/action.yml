@@ -1,0 +1,74 @@
+name: Publish verified lossless Arena delta
+inputs:
+  scope: {description: Independent timeframe and direction, required: true}
+  day: {description: UTC day, required: true}
+outputs:
+  confirmed: {description: Immutable base patch and pointer confirmed, value: '${{ steps.result.outputs.confirmed }}'}
+  digest: {description: Target cache digest, value: '${{ steps.prepare.outputs.digest }}'}
+  patch-bytes: {description: Compressed patch bytes, value: '${{ steps.prepare.outputs.patch_bytes }}'}
+runs:
+  using: composite
+  steps:
+    - id: prepare
+      shell: bash
+      env:
+        SCOPE: ${{ inputs.scope }}
+        DAY: ${{ inputs.day }}
+      run: python3 -m scripts.arena_delta_store prepare --scope "$SCOPE" --day "$DAY"
+    - uses: actions/cache/restore@v4
+      id: base
+      if: steps.prepare.outputs.base_key != ''
+      continue-on-error: true
+      with:
+        path: data/cache
+        key: ${{ steps.prepare.outputs.base_key }}
+        lookup-only: true
+    - uses: actions/cache/restore@v4
+      id: existing
+      if: steps.base.outputs.cache-hit == 'true' && steps.prepare.outputs.key != ''
+      continue-on-error: true
+      with:
+        path: data/arena-delta-payload
+        key: ${{ steps.prepare.outputs.key }}
+        lookup-only: true
+    - uses: actions/cache/save@v4
+      if: steps.base.outputs.cache-hit == 'true' && steps.prepare.outputs.key != '' && steps.existing.outputs.cache-hit != 'true'
+      continue-on-error: true
+      with:
+        path: data/arena-delta-payload
+        key: ${{ steps.prepare.outputs.key }}
+    - uses: actions/cache/restore@v4
+      id: patch
+      if: steps.base.outputs.cache-hit == 'true' && steps.prepare.outputs.key != ''
+      continue-on-error: true
+      with:
+        path: data/arena-delta-payload
+        key: ${{ steps.prepare.outputs.key }}
+        lookup-only: true
+    - uses: actions/cache/save@v4
+      if: steps.base.outputs.cache-hit == 'true' && (steps.prepare.outputs.patch_bytes == '0' || steps.patch.outputs.cache-hit == 'true')
+      continue-on-error: true
+      with:
+        path: data/arena-delta-pointer
+        key: ${{ steps.prepare.outputs.pointer_key }}
+    - uses: actions/cache/restore@v4
+      id: pointer
+      if: steps.base.outputs.cache-hit == 'true' && (steps.prepare.outputs.patch_bytes == '0' || steps.patch.outputs.cache-hit == 'true')
+      continue-on-error: true
+      with:
+        path: data/arena-delta-pointer
+        key: ${{ steps.prepare.outputs.pointer_key }}
+        lookup-only: true
+    - id: result
+      shell: bash
+      env:
+        BASE: ${{ steps.base.outputs.cache-hit }}
+        PATCH: ${{ steps.patch.outputs.cache-hit }}
+        POINTER: ${{ steps.pointer.outputs.cache-hit }}
+        BYTES: ${{ steps.prepare.outputs.patch_bytes }}
+      run: |
+        if [[ "$BASE" == true && "$POINTER" == true && ( "$BYTES" == 0 || "$PATCH" == true ) ]]; then
+          echo 'confirmed=true' >> "$GITHUB_OUTPUT"
+        else
+          echo 'confirmed=false' >> "$GITHUB_OUTPUT"
+        fi

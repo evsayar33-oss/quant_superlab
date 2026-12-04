@@ -1,8 +1,15 @@
 name: Arena cache delta measurement (NO TRADING)
 on:
-  push:
-    branches: ['fix/research-capacity-*']
-    paths: ['scripts/arena_cache_delta.py', 'tests/test_arena_cache_delta.py', '.github/workflows/arena_cache_delta_benchmark.yml']
+  workflow_dispatch:
+    inputs:
+      previous_run:
+        description: Exact historical Arena cache run ID
+        required: true
+        type: string
+      current_run:
+        description: Second exact historical Arena cache run ID
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
@@ -25,7 +32,7 @@ jobs:
         id: previous-both
         with:
           path: data/cache
-          key: arena-data-${{ matrix.timeframe }}-both-47169288612
+          key: arena-data-${{ matrix.timeframe }}-both-${{ inputs.previous_run }}
       - name: Require exact historical cache and isolate it
         env:
           HIT: ${{ steps.previous-both.outputs.cache-hit }}
@@ -36,7 +43,7 @@ jobs:
         id: previous-long
         with:
           path: data/cache
-          key: arena-data-${{ matrix.timeframe }}-long-47169288612
+          key: arena-data-${{ matrix.timeframe }}-long-${{ inputs.previous_run }}
       - name: Require exact historical cache and isolate it
         env:
           HIT: ${{ steps.previous-long.outputs.cache-hit }}
@@ -47,7 +54,7 @@ jobs:
         id: previous-short
         with:
           path: data/cache
-          key: arena-data-${{ matrix.timeframe }}-short-47169288612
+          key: arena-data-${{ matrix.timeframe }}-short-${{ inputs.previous_run }}
       - name: Require exact historical cache and isolate it
         env:
           HIT: ${{ steps.previous-short.outputs.cache-hit }}
@@ -58,7 +65,7 @@ jobs:
         id: current-both
         with:
           path: data/cache
-          key: arena-data-${{ matrix.timeframe }}-both-47313901205
+          key: arena-data-${{ matrix.timeframe }}-both-${{ inputs.current_run }}
       - name: Require exact historical cache and isolate it
         env:
           HIT: ${{ steps.current-both.outputs.cache-hit }}
@@ -69,7 +76,7 @@ jobs:
         id: current-long
         with:
           path: data/cache
-          key: arena-data-${{ matrix.timeframe }}-long-47313901205
+          key: arena-data-${{ matrix.timeframe }}-long-${{ inputs.current_run }}
       - name: Require exact historical cache and isolate it
         env:
           HIT: ${{ steps.current-long.outputs.cache-hit }}
@@ -80,7 +87,7 @@ jobs:
         id: current-short
         with:
           path: data/cache
-          key: arena-data-${{ matrix.timeframe }}-short-47313901205
+          key: arena-data-${{ matrix.timeframe }}-short-${{ inputs.current_run }}
       - name: Require exact historical cache and isolate it
         env:
           HIT: ${{ steps.current-short.outputs.cache-hit }}

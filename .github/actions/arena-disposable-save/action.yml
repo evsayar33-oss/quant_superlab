@@ -1,0 +1,33 @@
+name: Publish Arena delta or complete immutable snapshot
+inputs:
+  scope: {description: Independent timeframe and direction, required: true}
+  day: {description: UTC day, required: true}
+outputs:
+  confirmed: {description: Verified cache pointer confirmed, value: '${{ steps.result.outputs.confirmed }}'}
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/arena-delta-save
+      id: delta
+      continue-on-error: true
+      with:
+        scope: ${{ inputs.scope }}
+        day: ${{ inputs.day }}
+    - uses: ./.github/actions/arena-content-save
+      id: full
+      if: steps.delta.outputs.confirmed != 'true'
+      continue-on-error: true
+      with:
+        scope: ${{ inputs.scope }}
+        day: ${{ inputs.day }}
+    - id: result
+      shell: bash
+      env:
+        DELTA: ${{ steps.delta.outputs.confirmed }}
+        FULL: ${{ steps.full.outputs.confirmed }}
+      run: |
+        if [[ "$DELTA" == true || "$FULL" == true ]]; then
+          echo 'confirmed=true' >> "$GITHUB_OUTPUT"
+        else
+          echo 'confirmed=false' >> "$GITHUB_OUTPUT"
+        fi

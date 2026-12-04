@@ -64,10 +64,10 @@ jobs:
         if: steps.ready.outputs.go == 'true'
         id: cache-day
         run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
-      - name: Restore verified content or original Arena cache
+      - name: Restore verified delta, complete content or original Arena cache
         id: arena-cache
         if: steps.ready.outputs.go == 'true'
-        uses: ./.github/actions/arena-content-restore
+        uses: ./.github/actions/arena-disposable-restore
         continue-on-error: true
         with:
           scope: ${{ matrix.timeframe }}-${{ matrix.side }}
@@ -117,10 +117,10 @@ jobs:
         run: |
           probe="$RUNNER_TEMP/repo-resource-$GITHUB_RUN_ID-$GITHUB_JOB/probe.py"
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
-      - name: Publish one content-addressed snapshot after PAPER evidence is persisted
+      - name: Publish one verified delta or full snapshot after PAPER evidence is persisted
         id: shared-save
         if: success() && steps.ready.outputs.go == 'true' && (steps.arena-cache.outputs.valid != 'true' || steps.arena-cache.outputs.pointer-day != steps.cache-day.outputs.day)
-        uses: ./.github/actions/arena-content-save
+        uses: ./.github/actions/arena-disposable-save
         continue-on-error: true
         with:
           scope: ${{ matrix.timeframe }}-${{ matrix.side }}

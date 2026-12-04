@@ -11,6 +11,7 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import stat
+import resource
 import subprocess
 import tarfile
 import tempfile
@@ -76,7 +77,9 @@ def unpack(source, root, expected):
 
 
 def zstd(*args):
-    subprocess.run(['zstd', '-q', '-T1', *map(str, args)], check=True, timeout=MAX_SECONDS)
+    def limit():
+        resource.setrlimit(resource.RLIMIT_FSIZE, (MAX_TAR, MAX_TAR))
+    subprocess.run(['zstd', '-q', '-T1', '-M1024', *map(str, args)], check=True, timeout=MAX_SECONDS, preexec_fn=limit)
 
 
 def compress(source, dest):

@@ -206,7 +206,7 @@ def cache_inventory(caches, measured_bytes):
     Metadata size equality is not proof of byte-identical data. The inventory
     measures where disposable space went, not which research may be removed.
     """
-    families = ("full-grid-candles", "arena-data", "arena-pointer-v1", "setup-python", "watch-data",
+    families = ("full-grid-candles", "arena-data", "arena-pointer-v1", "arena-delta-pointer-v2", "arena-delta-v2", "setup-python", "watch-data",
                 "assetbook-data", "core-data", "mega2-data", "xsec-data", "scan",
                 "synthesis-data", "data")
     groups = {}
