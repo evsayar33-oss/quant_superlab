@@ -1,4 +1,4 @@
-import base64,gzip,hashlib,json,sqlite3,tempfile,unittest,zlib
+import base64,gzip,hashlib,io,json,sqlite3,tempfile,unittest,zlib,zipfile
 from pathlib import Path
 from unittest.mock import patch
 from research.portfolio_qualification import strategy_library as L
@@ -68,6 +68,31 @@ class LibraryTests(unittest.TestCase):
             self.assertEqual(list(Path(d).iterdir()),[])
             rows[1]['sha256']='a'*64
             with self.assertRaises(ValueError):list(L.ear_batches(api,man,{},Path(d)))
+
+    def test_guardian_archives_locator_and_verified_exact_zip_retrieval(self):
+        api=FakeDownload();repo='quant_superlab';aid='1234';tag='evidence-archive-2'
+        raw=io.BytesIO()
+        with zipfile.ZipFile(raw,'w') as z:
+            z.writestr('research/report.json',json.dumps({'id':'rule1','rule':'sma','status':'REJECT','net':1}))
+            z.writestr('../unsafe.json','{}')
+        payload=raw.getvalue();h=hashlib.sha256(payload).hexdigest()
+        receipt={'repository':L.OWNER+'/'+repo,'artifact':{'id':int(aid),'name':'historical-study','size_in_bytes':len(payload)},
+                 'sha256':h,'bytes':len(payload),'release_tag':tag,'round_trip_verified':True}
+        rb=L.canonical(receipt)
+        def asset(ext,body):
+            return {'name':f'artifact-{aid}.{ext}','state':'uploaded','size':len(body),'digest':'sha256:'+hashlib.sha256(body).hexdigest()}
+        api.api=lambda path:[{'id':1,'tag_name':tag,'assets':[asset('zip',payload),asset('json',rb)]}]
+        loc=list(L.guardian_sources(api,repo))[0]
+        api.assets.update({loc['url']:payload,loc['receipt_url']:rb})
+        q=L.scan(api,{'sources':[loc]},L.Search(identity='rule1'),repo,archive_id=aid)
+        self.assertEqual(q['records'][0]['record']['rule'],'sma')
+        self.assertEqual(q['records'][0]['verified_guardian_archive_sha256'],h)
+        self.assertEqual(q['records'][0]['classification'],'SOURCE_REPORTED_FAILURE_OR_BLOCK')
+        self.assertEqual(q['sources_checked'][0]['status'],'PARTIAL_ARCHIVE_MEMBERS')
+        self.assertFalse(q['trade_authorized'])
+        api.assets[loc['url']]=bytes(len(payload))
+        q=L.scan(api,{'sources':[loc]},L.Search(),repo,archive_id=aid)
+        self.assertFalse(q['records']);self.assertEqual(q['sources_checked'][0]['status'],'SOURCE_READ_FAILED_OR_INCOMPLETE')
 
     def test_paged_index_roundtrip_and_tamper(self):
         cat={'schema':L.SCHEMA,'private_research_included':False,'sources':[{'repo':'eaverse','url':str(i)} for i in range(600)]}
