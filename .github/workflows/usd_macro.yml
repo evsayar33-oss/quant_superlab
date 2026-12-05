@@ -18,6 +18,8 @@ on:
   schedule:
     # Coverage of 08:30 ET BLS releases across EDT/EST; also FOMC/late reactions.
     - cron: "45 12,14,18,22 * * 1-5"
+    # Audit yesterday’s central snapshot before the existing morning consumers, including weekends.
+    - cron: "35 5 * * *"
 
 permissions:
   contents: write
@@ -28,6 +30,7 @@ concurrency:
 
 jobs:
   usd-verify:
+    if: github.event_name != 'schedule' || github.event.schedule != '35 5 * * *'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -80,7 +83,7 @@ jobs:
           probe="$RUNNER_TEMP/repo-resource-$GITHUB_RUN_ID-$GITHUB_JOB/probe.py"
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
   usd-forward:
-    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || github.event.schedule != '35 5 * * *')
     needs: usd-verify
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -115,7 +118,7 @@ jobs:
           sparse-checkout: history/usd_fiscal_stablecoin/regime_v2
           sparse-checkout-cone-mode: false
       - name: Publish independently checked read-only V2 receipt
-        run: python research/usd_macro/fiscal_regime_audit.py --root .inputs/usd-fiscal/history/usd_fiscal_stablecoin/regime_v2 --out decisions/usd/fiscal_regime_audit.json
+        run: python research/usd_macro/fiscal_regime_audit.py --root .inputs/usd-fiscal/history/usd_fiscal_stablecoin/regime_v2 --out decisions/usd/fiscal_regime_audit.json --receipt-dir decisions/usd/fiscal_regime_audit_receipts
       - name: Persist only USD research snapshots to main
         run: |
           git config user.name 'github-actions[bot]'
@@ -137,3 +140,37 @@ jobs:
         run: |
           probe="$RUNNER_TEMP/repo-resource-$GITHUB_RUN_ID-$GITHUB_JOB/probe.py"
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
+  usd-audit-daily:
+    if: github.event_name == 'schedule' && github.event.schedule == '35 5 * * *' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+      - uses: actions/checkout@v4
+        with:
+          repository: evsayar33-oss/global_capital_radar
+          ref: main
+          path: .inputs/usd-fiscal
+          persist-credentials: false
+          sparse-checkout: history/usd_fiscal_stablecoin/regime_v2
+          sparse-checkout-cone-mode: false
+      - name: Validate and preserve exact first audit receipt
+        run: |
+          python3 -m unittest discover -s research/usd_macro -p test_fiscal_regime_audit.py -v
+          python3 research/usd_macro/fiscal_regime_audit.py --root .inputs/usd-fiscal/history/usd_fiscal_stablecoin/regime_v2 --out decisions/usd/fiscal_regime_audit.json --receipt-dir decisions/usd/fiscal_regime_audit_receipts
+      - name: Persist audit only (no market collection, orders, or bot)
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add decisions/usd/fiscal_regime_audit.json
+          if test -d decisions/usd/fiscal_regime_audit_receipts; then git add decisions/usd/fiscal_regime_audit_receipts; fi
+          git diff --cached --quiet && exit 0
+          git commit -m 'USD regime: immutable independently audited daily research receipt'
+          for retry in 1 2 3; do
+            git pull --rebase origin main && git push origin HEAD:main && exit 0
+            sleep $((retry * 5))
+          done
+          exit 1

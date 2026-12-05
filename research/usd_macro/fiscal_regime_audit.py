@@ -109,6 +109,23 @@ def audit(root,now):
  if summary.get('registered_tracks',0)<1:raise ValueError('empty registered family')
  status='VERIFIED_RESEARCH_ONLY' if n and now-dt(latest['observed_at'])<=timedelta(days=3) else 'STALE_OR_INSUFFICIENT'
  return base|{'status':status,'source_event_sha256':latest['sha256'],'source_summary_sha256':summary['sha256'],'source_status':latest['status'],'events':len(events),'formula_checks':n,'registered_tracks':summary['registered_tracks'],'missing_features':latest['missing_features'],'note':'Independent arithmetic, clock and manifest only; not primary-source truth, causal validation or live authority.'}
+def publish_receipt(res,out,receipt_dir=None):
+ res={**res,'sha256':digest(res)}
+ out.parent.mkdir(parents=True,exist_ok=True)
+ if receipt_dir and res['status']=='VERIFIED_RESEARCH_ONLY':
+  receipt_dir.mkdir(parents=True,exist_ok=True)
+  path=receipt_dir/(res['source_event_sha256']+'-'+res['source_summary_sha256']+'.json')
+  # Preserve the first audited receipt for this exact event and summary.
+  for candidate in (path,out):
+   if not candidate.exists():continue
+   old=json.loads(candidate.read_bytes())
+   same_pair=all(old.get(k)==res.get(k) for k in ('source_event_sha256','source_summary_sha256'))
+   valid_old=old.get('schema')==AUDIT and old.get('research_only') is True and old.get('trade_authorized') is False and old.get('paper_approved') is False and old.get('status')=='VERIFIED_RESEARCH_ONLY' and old.get('sha256')==digest({k:v for k,v in old.items() if k!='sha256'}) and same_pair
+   if candidate==path and not valid_old:raise ValueError('immutable audit receipt mismatch')
+   if valid_old and dt(old['checked_at'])<=dt(res['checked_at']):res=old;break
+  if not path.exists():path.write_text(json.dumps(res,sort_keys=True,indent=2)+'\n')
+ out.write_text(json.dumps(res,sort_keys=True,indent=2)+'\n');return res
+
 def main():
- p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--out',type=Path,required=True);a=p.parse_args();res=audit(a.root,datetime.now(timezone.utc));res['sha256']=digest(res);a.out.parent.mkdir(parents=True,exist_ok=True);a.out.write_text(json.dumps(res,sort_keys=True,indent=2)+'\n');print('USD_REGIME_AUDIT',res['status'],res.get('formula_checks',0))
+ p=argparse.ArgumentParser();p.add_argument('--root',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--receipt-dir',type=Path);a=p.parse_args();res=publish_receipt(audit(a.root,datetime.now(timezone.utc)),a.out,a.receipt_dir);print('USD_REGIME_AUDIT',res['status'],res.get('formula_checks',0))
 if __name__=='__main__':main()
