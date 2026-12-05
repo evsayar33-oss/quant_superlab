@@ -123,32 +123,32 @@ if __name__=="__main__":
 class HistoricalFloatingPointDiagnostics(unittest.TestCase):
     def test_near_ties_reproduce_source_not_tampered_value(self):
         import numpy as np
-        import itertools
-        # NumPy and Python builds can differ in the last bit of a Sharpe ratio.
-        # Construct the reported reference directly on this runtime and select
-        # a deterministic near-tie example whose two calculations do differ.
-        for seed in range(32):
-            rng=np.random.default_rng(seed)
-            x=rng.normal(-.002,.01,64);y=rng.normal(.001,.01,64);z=rng.normal(0,.01,64)
-            a=np.column_stack([x,x*.1,x*3,y,z]);panel=a.tolist()
-            splits=np.array_split(np.arange(len(a)),8);losers=[]
-            for selected in itertools.combinations(range(8),4):
-                tr=a[np.concatenate([splits[i] for i in selected])]
-                te=a[np.concatenate([splits[i] for i in range(8) if i not in selected])]
-                winner=int(np.argmax(tr.mean(axis=0)/tr.std(axis=0,ddof=1)))
-                ranks=te.mean(axis=0)/te.std(axis=0,ddof=1)
-                losers.append((np.count_nonzero(ranks<ranks[winner])+0.5*np.count_nonzero(ranks==ranks[winner]))/len(ranks)<.5)
-            reference=round(float(np.mean(losers)),6)
-            if reference!=bridge.reproduce_pbo(panel)['pbo']:
-                break
-        else:
-            self.fail('No near-tie disagreement exercised on this runtime')
-        report=bridge.diagnose_legacy_pbo_roundoff(panel,reference)
-        self.assertEqual(report['source_convention_reproduced_pbo'],reference)
-        self.assertEqual(report['source_convention_numpy_version'],np.__version__)
-        self.assertEqual(report['partitions'],70)
-        self.assertGreater(report['tie_sensitive_disagreeing_partitions'],0)
-        self.assertFalse(report['independent_exact_match'])
-        self.assertFalse(report['paper_approved'])
-        with self.assertRaisesRegex(ValueError,'COHORT_PBO_MISMATCH'):
-            bridge.diagnose_legacy_pbo_roundoff(panel,.99)
+        from unittest.mock import patch
+
+        # Exact source ties give midpoint ranks in every partition. Simulate a
+        # tiny independent rounding difference on the selected test column.
+        panel = [[float(i), float(i)] for i in range(1, 65)]
+        real_sharpe = bridge._sharpe
+
+        def simulate_roundoff():
+            for _ in range(70):
+                yield from (0.0, 0.0, -1e-13, 0.0)
+
+        adjustments = simulate_roundoff()
+
+        def independent_sharpe(values):
+            return real_sharpe(values) + next(adjustments)
+
+        with patch.object(bridge, "_sharpe", side_effect=independent_sharpe):
+            report = bridge.diagnose_legacy_pbo_roundoff(panel, 0.0)
+        self.assertEqual(report["source_convention_reproduced_pbo"], 0.0)
+        self.assertEqual(report["independent_python_pbo"], 1.0)
+        self.assertEqual(report["source_convention_numpy_version"], np.__version__)
+        self.assertEqual(report["partitions"], 70)
+        self.assertEqual(report["tie_sensitive_disagreeing_partitions"], 70)
+        self.assertFalse(report["independent_exact_match"])
+        self.assertFalse(report["paper_approved"])
+        adjustments = simulate_roundoff()
+        with patch.object(bridge, "_sharpe", side_effect=independent_sharpe):
+            with self.assertRaisesRegex(ValueError, "COHORT_PBO_MISMATCH"):
+                bridge.diagnose_legacy_pbo_roundoff(panel, .99)

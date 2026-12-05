@@ -69,7 +69,8 @@ class LibraryTests(unittest.TestCase):
             rows[1]['sha256']='a'*64
             with self.assertRaises(ValueError):list(L.ear_batches(api,man,{},Path(d)))
 
-    def test_guardian_archives_locator_and_verified_exact_zip_retrieval(self):
+    @patch.object(L.ev, "available_bytes", return_value=1024 * 1024)
+    def test_guardian_archives_locator_and_verified_exact_zip_retrieval(self, _available_bytes):
         api=FakeDownload();repo='quant_superlab';aid='1234';tag='evidence-archive-2'
         raw=io.BytesIO()
         with zipfile.ZipFile(raw,'w') as z:
