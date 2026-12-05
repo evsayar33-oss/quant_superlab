@@ -84,12 +84,19 @@ class LibraryTests(unittest.TestCase):
         api.api=lambda path:[{'id':1,'tag_name':tag,'assets':[asset('zip',payload),asset('json',rb)]}]
         loc=list(L.guardian_sources(api,repo))[0]
         api.assets.update({loc['url']:payload,loc['receipt_url']:rb})
-        q=L.scan(api,{'sources':[loc]},L.Search(identity='rule1'),repo,archive_id=aid)
+        with patch.object(L.ev, 'available_bytes', return_value=L.MIB):
+            q=L.scan(api,{'sources':[loc]},L.Search(identity='rule1'),repo,archive_id=aid)
         self.assertEqual(q['records'][0]['record']['rule'],'sma')
         self.assertEqual(q['records'][0]['verified_guardian_archive_sha256'],h)
         self.assertEqual(q['records'][0]['classification'],'SOURCE_REPORTED_FAILURE_OR_BLOCK')
         self.assertEqual(q['sources_checked'][0]['status'],'PARTIAL_ARCHIVE_MEMBERS')
         self.assertFalse(q['trade_authorized'])
+        with patch.object(L.ev, 'available_bytes', return_value=0):
+            q=L.scan(api,{'sources':[loc]},L.Search(identity='rule1'),repo,archive_id=aid)
+        self.assertFalse(q['records'])
+        self.assertEqual(q['sources_checked'][0]['status'],'PARTIAL_ARCHIVE_MEMBERS')
+        self.assertEqual(q['sources_checked'][0]['deferred_count'],2)
+        self.assertEqual(q['sources_checked'][0]['records_scanned'],0)
         api.assets[loc['url']]=bytes(len(payload))
         q=L.scan(api,{'sources':[loc]},L.Search(),repo,archive_id=aid)
         self.assertFalse(q['records']);self.assertEqual(q['sources_checked'][0]['status'],'SOURCE_READ_FAILED_OR_INCOMPLETE')
