@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - research/usd-macro-fundamental-radar
+      - 'fix/usd-fiscal-*'
     paths:
       - "research/usd_macro/**"
       - "dashboard/usd_macro.html"
@@ -40,6 +41,18 @@ jobs:
         run: python -m pip install 'requests>=2.31,<3' 'pytest>=8,<10'
       - name: No-lookahead, news, source, expectation-lock, FX and Telegram tests
         run: python -m pytest -q research/usd_macro/test_usd_macro.py
+      - name: Independent USD fiscal receipt/formula tests
+        run: python -m unittest discover -s research/usd_macro -p test_stablecoin_audit.py -v
+      - uses: actions/checkout@v4
+        with:
+          repository: evsayar33-oss/global_capital_radar
+          ref: main
+          path: .inputs/usd-fiscal
+          persist-credentials: false
+          sparse-checkout: history/usd_fiscal_stablecoin
+          sparse-checkout-cone-mode: false
+      - name: Audit immutable USD fiscal observations (no source code execution)
+        run: python research/usd_macro/stablecoin_audit.py --root .inputs/usd-fiscal/history/usd_fiscal_stablecoin --out results/usd_macro/stablecoin_audit.json
       - name: Official-source live read-only smoke (no bot, no writeback)
         run: >-
           python research/usd_macro/engine.py
