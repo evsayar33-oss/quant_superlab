@@ -20,6 +20,9 @@ def dt(x):
 def date_of(x):return date.fromisoformat(x[:10])
 def source_check(s,observed):
  if not str(s.get('source_url','')).startswith('https://') or not re.fullmatch('[a-f0-9]{64}',s.get('source_sha256','')):raise ValueError('source identity')
+ if s.get('source_type')=='PUBLIC_PRIMARY_EXCERPT_REVIEWED':
+  e=s.get('reviewed_evidence',{})
+  if s.get('source_hash_basis')!='NORMALIZED_PUBLIC_EXCERPT_NOT_RAW_DOCUMENT' or s['source_sha256']!=digest(e) or any(e.get(k)!=s.get(k) for k in ('source_url','period_end','published_at','values')) or date_of(e['reviewed_date'])>date_of(s['first_seen_at']):raise ValueError('reviewed excerpt identity')
  first=dt(s['first_seen_at']);ingested=dt(s['ingested_at']);period=date_of(s['period_end'])
  if not (period<=first.date()<=ingested.date()<=observed.date()) or first>ingested or ingested>observed:raise ValueError('source clock')
  if s.get('published_at') and (date_of(s['published_at'])<period or date_of(s['published_at'])>first.date()):raise ValueError('publication clock')
