@@ -280,7 +280,7 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
     rows, series = evaluate(cands, ctx)
     n_stage1_rows = len(rows)
 
-    # ---------------- stage 2: filters x exits and two-signal combos, only where stage 1 shows promise
+    # Stage 2 explores filters, exits and combinations across the Stage 1 candidates.
     s2 = cfg.get("stage2", {})
     s2_info = {"enabled": bool(s2.get("enabled", False)), "trials": 0, "candidates": 0}
     if s2_info["enabled"]:
@@ -292,7 +292,7 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
         within = [int(x) for x in (s2.get("combos", {}) or {}).get("within", [0, 3, 5])]
         top_fam = int((s2.get("combos", {}) or {}).get("top_families", 6))
         use_combo = bool((s2.get("combos", {}) or {}).get("enabled", True))
-        # confirmation rules: the most frequent S1-passing rule of each of the top families (grid centre)
+        # Confirmation rules use the centre of each selected rule's grid.
         fam_count: dict[str, dict] = {}
         for k in base:
             r = rows[k]
