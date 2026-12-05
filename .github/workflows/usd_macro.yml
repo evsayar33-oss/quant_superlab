@@ -4,6 +4,7 @@ on:
     branches:
       - research/usd-macro-fundamental-radar
       - 'fix/usd-fiscal-*'
+      - main
     paths:
       - "research/usd_macro/**"
       - "dashboard/usd_macro.html"
@@ -43,6 +44,8 @@ jobs:
         run: python -m pytest -q research/usd_macro/test_usd_macro.py
       - name: Independent USD fiscal receipt/formula tests
         run: python -m unittest discover -s research/usd_macro -p test_stablecoin_audit.py -v
+      - name: Independent V2 regime arithmetic and clock tests
+        run: python -m unittest discover -s research/usd_macro -p test_fiscal_regime_audit.py -v
       - uses: actions/checkout@v4
         with:
           repository: evsayar33-oss/global_capital_radar
@@ -53,6 +56,8 @@ jobs:
           sparse-checkout-cone-mode: false
       - name: Audit immutable USD fiscal observations (no source code execution)
         run: python research/usd_macro/stablecoin_audit.py --root .inputs/usd-fiscal/history/usd_fiscal_stablecoin --out results/usd_macro/stablecoin_audit.json
+      - name: Audit immutable V2 regime observations
+        run: python research/usd_macro/fiscal_regime_audit.py --root .inputs/usd-fiscal/history/usd_fiscal_stablecoin/regime_v2 --out results/usd_macro/fiscal_regime_audit.json
       - name: Official-source live read-only smoke (no bot, no writeback)
         run: >-
           python research/usd_macro/engine.py
@@ -75,7 +80,7 @@ jobs:
           probe="$RUNNER_TEMP/repo-resource-$GITHUB_RUN_ID-$GITHUB_JOB/probe.py"
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
   usd-forward:
-    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'
     needs: usd-verify
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -92,6 +97,7 @@ jobs:
       - name: Install production collector requirements
         run: python -m pip install 'requests>=2.31,<3'
       - name: Forward-only USD source poll; published snapshots; informational Telegram
+        if: github.event_name != 'push'
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           CHAT_ID: ${{ secrets.CHAT_ID }}
@@ -100,6 +106,16 @@ jobs:
           --mode scheduled
           --output decisions/usd
           --expectations research/usd_macro/expectations.csv
+      - uses: actions/checkout@v4
+        with:
+          repository: evsayar33-oss/global_capital_radar
+          ref: main
+          path: .inputs/usd-fiscal
+          persist-credentials: false
+          sparse-checkout: history/usd_fiscal_stablecoin/regime_v2
+          sparse-checkout-cone-mode: false
+      - name: Publish independently checked read-only V2 receipt
+        run: python research/usd_macro/fiscal_regime_audit.py --root .inputs/usd-fiscal/history/usd_fiscal_stablecoin/regime_v2 --out decisions/usd/fiscal_regime_audit.json
       - name: Persist only USD research snapshots to main
         run: |
           git config user.name 'github-actions[bot]'
