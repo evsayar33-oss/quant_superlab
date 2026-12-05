@@ -3,7 +3,7 @@ No imports/execution from global_capital_radar.
 """
 from datetime import datetime,date,timedelta,timezone
 from pathlib import Path
-from statistics import mean
+from statistics import mean,stdev
 import argparse,hashlib,json,math,re
 SCHEMA='GCR.usd-regime.v2'
 AUDIT='QS.usd-regime-audit.v2'
@@ -84,6 +84,19 @@ def check_event(r,now):
   x=i['issuer_direct_ust_delta_usd'];same(f['issuer_direct_ust_delta_usd'],x['current']-x['prior']);
   if r['substitution_bounds_usd']!=sorted([0,f['issuer_direct_ust_delta_usd']]):raise ValueError('substitution endpoints')
   n+=1
+ if 'bill_absorption_pct' in f:
+  x=i['bill_absorption_pct'];a,b=x['bill_current'],x['bill_prior'];d=i['issuer_direct_ust_delta_usd']
+  if a['period']!=d['current_period'] or b['period']!=d['prior_period'] or a['value']<=b['value']:raise ValueError('bill quarter mismatch')
+  same(x['issuer_delta_usd'],f['issuer_direct_ust_delta_usd']);same(f['bill_absorption_pct'],100*x['issuer_delta_usd']/(a['value']-b['value']));n+=1
+ if 'dollarization_divergence_z' in f:
+  x=i['dollarization_divergence_z'];cur=x['current'];past=x['prior_pairs'];periods=[z['period'] for z in [*past,cur]]
+  if len(past)<8 or periods!=sorted(set(periods)) or cur['period']!=r['sources']['cofer']['period_end']:raise ValueError('quarter alignment')
+  for y in [*past,cur]:
+   a,b=date_of(y['period']),date_of(y['prior_period'])
+   if a.year*12+a.month-(b.year*12+b.month)!=3 or a.month not in (3,6,9,12):raise ValueError('quarter spacing')
+   same(y['stable_growth_pct'],pct(y['current_supply'],y['prior_supply']))
+  a=[y['stable_growth_pct'] for y in past];b=[y['cofer_share_change_pp'] for y in past]
+  same(f['dollarization_divergence_z'],(cur['stable_growth_pct']-mean(a))/stdev(a)-(cur['cofer_share_change_pp']-mean(b))/stdev(b));n+=1
  if 'token_hhi' in f:
   a=[x['units'] for x in r['sources']['stable_tokens']['values']['tokens']];same(f['token_hhi'],sum((x/sum(a))**2 for x in a));n+=1
  for k in ('usdt_depeg_bp','usdc_depeg_bp'):
