@@ -34,6 +34,11 @@ from . import eaverse_coverage as ev
 from .mesh import NATIVE_SOURCES
 
 OWNER = 'evsayar33-oss'
+# Library-only source: no native mesh import, decision propagation or acceptance.
+LIBRARY_SOURCES = {**NATIVE_SOURCES, 'temel_islem': (
+    ('forward_coverage', 'research/forward-evidence', 'coverage/latest.json', True),
+    ('prospective', 'research/forward-evidence', 'research_reviews/prospective/latest.json', True),
+)}
 PRIVATE = {'us_f1_bot'}  # never probe/export this repository in a public job
 MIB = 1024**2
 GIB = 1024**3
@@ -53,6 +58,7 @@ EXTRA = {
     'quant_superlab': {'research/full-grid-evidence': ('evidence/full_grid/receipts-', 'evidence/full_grid/catalog.json',
                        'evidence/full_grid/progress.json','evidence/full_grid/coverage-audit.json','evidence/full_grid/research-cycle-latest.json','evidence/native_challenger/','evidence/full_grid/factor-expansion/'),
                        '@default': ('decisions/evidence/',)},
+    'temel_islem': {'research/forward-evidence': ('research_reviews/positive_index/',)},
     'temel_eaverse': {'@default': ('state/coverage_forward/events/', 'state/coverage_cross_v1/events/',
                                   'state/forward_ledger.jsonl', 'state/fusion_decisions.jsonl', 'research_manifest.json')},
     'early_accumulation_radar': {EAR_BRANCH: (EAR_MANIFEST, 'research_archive/v18/catalog.json'),
@@ -101,7 +107,7 @@ class GitHub:
     def api(self, path):
         if not path.startswith('repos/'+OWNER+'/'):raise ValueError('UNTRUSTED_API_PATH')
         repo=path.split('/')[2]
-        if repo not in NATIVE_SOURCES or repo in PRIVATE:raise ValueError('PRIVATE_OR_UNKNOWN_SOURCE')
+        if repo not in LIBRARY_SOURCES or repo in PRIVATE:raise ValueError('PRIVATE_OR_UNKNOWN_SOURCE')
         headers={'User-Agent':'QS-strategy-evidence-library','Accept':'application/vnd.github+json'}
         if self.token:headers['Authorization']='Bearer '+self.token
         for attempt in range(3):
@@ -120,7 +126,7 @@ class GitHub:
         # Only pinned public Git blobs or source-owned release assets; never
         # forward a token to a download host or to an arbitrary input URL.
         prefix=('https://raw.githubusercontent.com/'+OWNER+'/', 'https://github.com/'+OWNER+'/')
-        if not url.startswith(prefix) or url.split('/')[4] not in NATIVE_SOURCES or url.split('/')[4] in PRIVATE:raise ValueError('UNTRUSTED_DOWNLOAD')
+        if not url.startswith(prefix) or url.split('/')[4] not in LIBRARY_SOURCES or url.split('/')[4] in PRIVATE:raise ValueError('UNTRUSTED_DOWNLOAD')
         if type(size) is not int or size<0 or size>ev.available_bytes(path):raise ValueError('MEASURED_DISK_CAPACITY')
         h=hashlib.sha256();g=hashlib.sha1(f'blob {size}\0'.encode())
         try:
@@ -224,7 +230,7 @@ def guardian_sources(api,repo,archive_id=None):
 
 def catalog(api, previous=None, only='all', include_guardian=False):
     sources=[];projects=[];series=(previous or {}).get('capacity_series',{});new_series={}
-    for repo, specs in NATIVE_SOURCES.items():
+    for repo, specs in LIBRARY_SOURCES.items():
         if only!='all' and only!=repo:continue
         project={'repo':repo,'status':'PUBLIC_SOURCE_LOCATORS','errors':[]}
         projects.append(project)
@@ -234,18 +240,22 @@ def catalog(api, previous=None, only='all', include_guardian=False):
             info=api.api(repository_api(repo))
             if info.get('private') is not False or info.get('visibility')!='public':
                 project['status']='NONPUBLIC_EXCLUDED';continue
-            default=info['default_branch'];groups={}
+            default=info['default_branch'];groups={};native_tree_bytes=None
             for alias,ref,path,required in specs:
                 if ref=='@external':continue
                 groups.setdefault(default if ref=='@default' else ref,{'exact':set(),'patterns':set()})['exact'].add(path)
             for ref,patterns in EXTRA.get(repo,{}).items():
                 groups.setdefault(default if ref=='@default' else ref,{'exact':set(),'patterns':set()})['patterns'].update(patterns)
-            groups.setdefault('research/strategy-mesh-evidence',{'exact':set(),'patterns':set()})['exact'].add('observations/strategy_mesh/observations.jsonl')
+            if repo in NATIVE_SOURCES:
+                groups.setdefault('research/strategy-mesh-evidence',{'exact':set(),'patterns':set()})['exact'].add('observations/strategy_mesh/observations.jsonl')
             for ref,g in groups.items():
                 try:
                     pin,rows,truncated=branch_tree(api,repo,ref)
                     if truncated:project['errors'].append({'ref':ref,'status':'TREE_TRUNCATED'})
                     paths=set(g['exact'])|{p for p in rows if p.endswith(EXT) and any(p==s or p.startswith(s) for s in g['patterns'])}
+                    if repo=='temel_islem' and ref=='research/forward-evidence':
+                        paths.update(p for p in rows if re.fullmatch(r'research_reviews/\d{4}-\d{2}-\d{2}\.json\.gz', p))
+                        if not truncated:native_tree_bytes=sum(r['size'] for r in rows.values())
                     if repo=='quant_superlab' and ref=='research/full-grid-evidence':
                         paths.update(p for p in rows if p.startswith('evidence/full_grid/') and '/_shared_native/' not in p and p.endswith(EXT) and (Path(p).name.startswith('receipts-') or Path(p).name in ('catalog.json','progress.json','coverage-audit.json')))
                     for p in sorted(paths):
@@ -259,7 +269,7 @@ def catalog(api, previous=None, only='all', include_guardian=False):
                     if not items:project['errors'].append({'status':'NO_'+kind.upper()});continue
                     a=items[-1];sha=pattern.fullmatch(a['name']).group(2 if kind=='eaverse_checkpoint' else 1)
                     sources.append(release_locator(repo,'research-state-v1',a,sha,kind))
-            if include_guardian:
+            if include_guardian and repo!='temel_islem':
                 try:
                     sources.extend(guardian_sources(api,repo))
                 except (OSError,ValueError,KeyError) as exc:
@@ -269,8 +279,17 @@ def catalog(api, previous=None, only='all', include_guardian=False):
             # Current guardian already measures storage; preserve only bounded
             # numeric samples, not raw reports or private usage in this index.
             try:
-                health=api.api(repository_api(repo)+'/contents/repository-health.json?ref=ops-health')
-                h=json.loads(base64.b64decode(health['content']))
+                if repo=='temel_islem':
+                    if native_tree_bytes is None:raise ValueError('SOURCE_NATIVE_TREE_INCOMPLETE')
+                    key='forward_evidence_tree_bytes'
+                    k=repo+':'+key;pts={p['at']:p for p in series.get(k,[])}
+                    at=now();pts[at]={'at':at,'bytes':native_tree_bytes}
+                    new_series[k]=sorted(pts.values(),key=lambda x:x['at'])[-14:]
+                    project.setdefault('capacity',{})[key]=forecast(new_series[k],1024*MIB)
+                    h={'operational_warning_budgets':{}}
+                else:
+                    health=api.api(repository_api(repo)+'/contents/repository-health.json?ref=ops-health')
+                    h=json.loads(base64.b64decode(health['content']))
                 for key,limit in h.get('operational_warning_budgets',{}).items():
                     amount=h.get('metrics',{}).get(key)
                     if type(amount) is not int or type(limit) is not int:continue
@@ -301,7 +320,7 @@ def write_catalog(result, path):
     pages=[];groups={}
     for row in result['sources']:groups.setdefault(row['repo'],[]).append(row)
     for repo,rows in sorted(groups.items()):
-        if repo in PRIVATE or repo not in NATIVE_SOURCES:raise ValueError('PRIVATE_OR_UNKNOWN_INDEX_SOURCE')
+        if repo in PRIVATE or repo not in LIBRARY_SOURCES:raise ValueError('PRIVATE_OR_UNKNOWN_INDEX_SOURCE')
         for start in range(0,len(rows),256):
             chunk=rows[start:start+256];raw=canonical(chunk)+b'\n'
             name=f'sources/{repo}-{start//256:06d}.json';p=root/name;p.parent.mkdir(parents=True,exist_ok=True)
@@ -318,7 +337,7 @@ def load_index(path):
     rows=[]
     for entry in r['source_pages']:
         name=entry['path'];repo=entry['repo']
-        if repo in PRIVATE or repo not in NATIVE_SOURCES or not re.fullmatch(r'sources/'+re.escape(repo)+r'-[0-9]{6}\.json',name):raise ValueError('INVALID_PAGE_PATH')
+        if repo in PRIVATE or repo not in LIBRARY_SOURCES or not re.fullmatch(r'sources/'+re.escape(repo)+r'-[0-9]{6}\.json',name):raise ValueError('INVALID_PAGE_PATH')
         raw=(path.parent/name).read_bytes()
         if len(raw)!=entry['bytes'] or hashlib.sha256(raw).hexdigest()!=entry['sha256']:raise ValueError('INDEX_PAGE_HASH_MISMATCH')
         a=json.loads(raw)
@@ -374,6 +393,8 @@ def classification(row,loc):
     statuses=status_of(row);words=[s.upper() for s in statuses.values()]
     if loc.get('repo')=='quant_superlab' and loc.get('path')=='decisions/registry.json' and row.get('verdict')=='ACCEPT':return 'SOURCE_REGISTRY_ACCEPT_NOT_NEW_AUTHORIZATION'
     if any(any(m in s for m in FAIL_MARKERS) for s in words):return 'SOURCE_REPORTED_FAILURE_OR_BLOCK'
+    if (loc.get('repo')=='temel_islem' and row.get('status')=='POSITIVE_RESEARCH_CANDIDATE'):
+        return 'SOURCE_POSITIVE_LABEL_REVIEW_ONLY'
     if any(s in POSITIVE for s in words):return 'SOURCE_POSITIVE_LABEL_REVIEW_ONLY'
     values=metrics_of(row).values()
     if any(v>0 for v in values) and any(v<0 for v in values):return 'SOURCE_MIXED_METRICS_REVIEW_ONLY'
@@ -393,7 +414,13 @@ def records(obj,pointer=''):
 
 
 def document_records(path,source_path):
-    if source_path.endswith('.json'):
+    if source_path.endswith('.json.gz'):
+        # Git blob verification precedes decoding. Bound decompression as well.
+        with gzip.open(path,'rb') as f:
+            raw=f.read(MAX_DOCUMENT+1)
+        if len(raw)>MAX_DOCUMENT:raise ValueError('DEFERRED_GZIP_DOCUMENT_MEMORY_CAPACITY')
+        yield from records(json.loads(raw))
+    elif source_path.endswith('.json'):
         yield from records(json.loads(path.read_bytes()))
     elif source_path.endswith('.jsonl'):
         with path.open(encoding='utf-8') as f:
@@ -642,7 +669,7 @@ def query_guardian_archive(api,loc,search,status,tmp,deadline,deep):
 
 def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900,archive=False,archive_id=None):
     if repo in PRIVATE:raise ValueError('PRIVATE_REPOSITORY_USE_LOCAL_QUERY')
-    if repo!='all' and repo not in NATIVE_SOURCES:raise ValueError('UNKNOWN_REPO')
+    if repo!='all' and repo not in LIBRARY_SOURCES:raise ValueError('UNKNOWN_REPO')
     started=time.monotonic()
     sources=[s for s in cat['sources'] if repo=='all' or s['repo']==repo]
     # Exact deep searches first, then bounded native snapshots. No bulk
@@ -668,7 +695,7 @@ def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900,archive=Fal
                     db=tmp/'source.sqlite';ev.expand_verified(archive,db,loc['sha256'])
                     status['records_scanned']=query_eaverse_db(db,loc,search,api,tmp,asset=asset)
                     continue
-                if loc['bytes']>MAX_DOCUMENT and loc.get('path',loc.get('name','')).endswith('.json'):
+                if loc['bytes']>MAX_DOCUMENT and loc.get('path',loc.get('name','')).endswith(('.json','.json.gz')):
                     status['status']='DEFERRED_JSON_DOCUMENT_MEMORY_CAPACITY';continue
                 if loc['kind']=='git_blob':
                     rawsha=api.download(loc['download'],path,loc['bytes'],blob=loc['git_blob_sha1'])
@@ -688,14 +715,14 @@ def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900,archive=Fal
                 for ptr,row in document_records(path,loc.get('path',loc.get('name','source.json'))):
                     search.add(row,ptr,loc);status['records_scanned']+=1
                     if time.monotonic()-started>seconds:status['status']='PARTIAL_QUERY_TIME_BUDGET';break
-        except (OSError,ValueError,KeyError,TypeError,sqlite3.Error,OverflowError,zipfile.BadZipFile) as exc:
+        except (OSError,ValueError,KeyError,TypeError,sqlite3.Error,OverflowError,EOFError,zipfile.BadZipFile) as exc:
             status.update(status='SOURCE_READ_FAILED_OR_INCOMPLETE',error=type(exc).__name__+': '+str(exc)[:160])
     return search.report()
 
 
 def local_query(root,repo,search):
     """Explicit local-only search, for a private checkout. No network/writes."""
-    if repo not in NATIVE_SOURCES:raise ValueError('UNKNOWN_REPO')
+    if repo not in NATIVE_SOURCES:raise ValueError('UNKNOWN_LOCAL_SOURCE')
     root=Path(root).resolve()
     import subprocess
     pin=required_sha(subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip(),SHA)
@@ -733,7 +760,7 @@ def main():
         else:
             if a.catalog:cat=load_index(a.catalog)
             elif a.archive_id and a.repo!='all':
-                if a.repo in PRIVATE or a.repo not in NATIVE_SOURCES:raise ValueError('PRIVATE_OR_UNKNOWN_SOURCE')
+                if a.repo in PRIVATE or a.repo not in LIBRARY_SOURCES:raise ValueError('PRIVATE_OR_UNKNOWN_SOURCE')
                 cat={'sources':list(guardian_sources(api,a.repo,a.archive_id))}
             else:cat=catalog(api,only=a.repo,include_guardian=a.archive or bool(a.archive_id))
             result=scan(api,cat,s,a.repo,a.deep or bool(a.id),a.asset,a.seconds,a.archive,a.archive_id)

@@ -112,10 +112,47 @@ class LibraryTests(unittest.TestCase):
                 if '/git/trees/' in path:return {'tree':[{'type':'blob','path':'decisions/registry.json','sha':'b'*40,'size':15}]}
                 raise OSError('missing')
             def assertNotPrivate(self,path):assert 'us_f1_bot' not in path
-        a=L.catalog(Fake());self.assertEqual(len(a['projects']),11)
+        a=L.catalog(Fake());self.assertEqual(len(a['projects']),12)
         self.assertEqual([x['status'] for x in a['projects'] if x['repo']=='us_f1_bot'],['PRIVATE_LOCAL_QUERY_ONLY'])
         self.assertEqual({s['commit'] for s in a['sources']},{'a'*40});self.assertTrue(any(x['errors'] for x in a['projects']))
 
+
+    def test_temel_islem_library_only_catalog_and_gzip_query(self):
+        repo='temel_islem'
+        self.assertNotIn(repo,L.NATIVE_SOURCES)
+        source=L.LIBRARY_SOURCES[repo]
+        obj={'groups':[{'status':'POSITIVE_RESEARCH_CANDIDATE','group':['BTC','5m'],'net_bps':[3,1,-2]},
+                       {'status':'INSUFFICIENT_DATA','group':['ETH','5m']}],
+             'trade_authorized':False}
+        payload=gzip.compress(L.canonical(obj))
+        path='research_reviews/2026-12-05.json.gz'
+        def blob(p,data):
+            return {'type':'blob','path':p,'sha':hashlib.sha1(f'blob {len(data)}\0'.encode()+data).hexdigest(),'size':len(data)}
+        blobs={p:L.canonical({'status':'PENDING'}) for _,_,p,_ in source}
+        blobs[path]=payload
+        blobs['ledger/2026-12-05.jsonl']=b'raw excluded'
+        class Fake(FakeDownload):
+            def api(self, endpoint):
+                if endpoint.endswith('/'+repo):return {'private':False,'visibility':'public','default_branch':'main'}
+                if '/commits/' in endpoint:return {'sha':'a'*40}
+                if '/git/trees/' in endpoint:return {'tree':[blob(p,b) for p,b in blobs.items()]}
+                raise OSError('missing')
+        api=Fake()
+        cat=L.catalog(api,only=repo)
+        self.assertEqual({s['path'] for s in cat['sources']},set(blobs)-{'ledger/2026-12-05.jsonl'})
+        for loc in cat['sources']:api.assets[loc['download']]=blobs[loc['path']]
+        with tempfile.TemporaryDirectory() as d:
+            idx=Path(d)/'index.json';L.write_catalog(cat,idx);cat=L.load_index(idx)
+        result=L.scan(api,cat,L.Search(positive=True),repo)
+        self.assertEqual(result['matching_records'],1)
+        hit=result['records'][0]
+        self.assertEqual(hit['source']['path'],path)
+        self.assertFalse(hit['trade_authorized_by_library'])
+        self.assertFalse(result['trade_authorized'])
+        with patch.object(L,'MAX_DOCUMENT',20),tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'source';p.write_bytes(payload)
+            with self.assertRaisesRegex(ValueError,'GZIP_DOCUMENT_MEMORY_CAPACITY'):
+                list(L.document_records(p,path))
 
     def test_receipt_hints_find_positive_archives_without_zip_download(self):
         api=FakeDownload();repo='quant_superlab';aid='1234';tag='evidence-archive-2'
