@@ -16,6 +16,7 @@ the bot must fall back to its own default (never fail-open).
 from __future__ import annotations
 
 import json
+import math
 import os
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -46,30 +47,46 @@ def _fresh(h: dict) -> bool:
     return timedelta(0) <= age <= timedelta(days=MAX_AGE_DAYS)
 
 
-def approved(system: str | None = None, url: str = URL) -> list[dict]:
-    reg = fetch(url)
-    if not reg:
+def _approved_from_snapshot(reg: dict | None, system: str | None) -> list[dict]:
+    if not isinstance(reg, dict) or not isinstance(reg.get("hypotheses"), dict):
         return []
     out = []
-    for hid, h in reg.get("hypotheses", {}).items():
-        if h.get("verdict") != "ACCEPT" or (system and h.get("for_system") != system):
+    for hid, h in reg["hypotheses"].items():
+        if not isinstance(h, dict) or h.get("verdict") != "ACCEPT" or (system and h.get("for_system") != system):
             continue
         if not _fresh(h):
             print(f"[quant_lab] {hid} is stale -> ignored")
             continue
-        out.append({"id": hid, **h})
+        # The registry key is the authoritative hypothesis identity.
+        out.append({**h, "id": hid})
     return out
 
 
+def approved(system: str | None = None, url: str = URL) -> list[dict]:
+    return _approved_from_snapshot(fetch(url), system)
+
+
 def allocation(system: str, url: str = URL) -> dict:
-    """Capital split across this system's approved hypotheses (only fresh ACCEPT ones)."""
+    """Capital split across fresh approvals in one immutable response."""
     reg = fetch(url)
-    if not reg:
+    if not isinstance(reg, dict):
         return {}
-    ok = {h["id"] for h in approved(system, url)}
-    alloc = {k: v for k, v in reg.get("systems", {}).get(system, {}).get("allocation", {}).items() if k in ok}
-    s = sum(alloc.values())
-    return {k: round(v / s, 4) for k, v in alloc.items()} if s > 0 else {}
+    ok = {h["id"] for h in _approved_from_snapshot(reg, system)}
+    systems = reg.get("systems")
+    if not isinstance(systems, dict) or not isinstance(systems.get(system), dict):
+        return {}
+    declared = systems[system].get("allocation")
+    if not isinstance(declared, dict):
+        return {}
+    alloc = {k: v for k, v in declared.items() if k in ok}
+    try:
+        # Never normalize corrupt weights into an apparently valid allocation.
+        if any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in alloc.values()):
+            return {}
+        total = math.fsum(alloc.values())
+        return {k: round(v / total, 4) for k, v in alloc.items()} if total > 0 else {}
+    except (OverflowError, ValueError):
+        return {}
 
 
 ARENA_URL = os.environ.get("QUANT_LAB_ARENA_URL",
