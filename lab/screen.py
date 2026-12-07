@@ -171,6 +171,16 @@ def _spec_job(args):
     return tag, coin, (_sr_bar(r), float((1 + r).prod() - 1) if len(r) else 0.0, int(len(tr))), None
 
 
+def unmeasured_stage2(planned, results):
+    """Preserve failed/missing cells so incomplete coverage cannot look complete."""
+    measured = {(coin, tag) for tag, coin, value, _ in results if value is not None}
+    reasons = {(coin, tag): str(error)[:300] if error else "NO_RESULT"
+               for tag, coin, value, error in results if value is None}
+    return [{"coin": coin, "variant": tag, "spec": spec,
+             "reason": reasons.get((coin, tag), "MISSING_RESULT")}
+            for (coin, tag), spec in planned.items() if (coin, tag) not in measured]
+
+
 def _pmap(fn, jobs, workers):
     workers = workers or int(os.environ.get("LAB_WORKERS", os.cpu_count() or 1))
     if workers > 1 and len(jobs) > 4:
@@ -280,7 +290,7 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
     rows, series = evaluate(cands, ctx)
     n_stage1_rows = len(rows)
 
-    # ---------------- stage 2: filters x exits and two-signal combos, only where stage 1 shows promise
+    # ---------------- stage 2: filters x exits and two-signal combos for all measured stage-1 candidates
     s2 = cfg.get("stage2", {})
     s2_info = {"enabled": bool(s2.get("enabled", False)), "trials": 0, "candidates": 0}
     if s2_info["enabled"]:
@@ -290,15 +300,8 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
         filters = list(s2.get("filters", ["none"]))
         exits = [int(x) for x in s2.get("exits", [exit_id])]
         within = [int(x) for x in (s2.get("combos", {}) or {}).get("within", [0, 3, 5])]
-        top_fam = int((s2.get("combos", {}) or {}).get("top_families", 6))
         use_combo = bool((s2.get("combos", {}) or {}).get("enabled", True))
-        # confirmation rules: the most frequent S1-passing rule of each of the top families (grid centre)
-        fam_count: dict[str, dict] = {}
-        for k in base:
-            r = rows[k]
-            fam_count.setdefault(r["family"], {}).setdefault(r["rule"], 0)
-            fam_count[r["family"]][r["rule"]] += 1
-        fams = sorted(fam_count, key=lambda f: -sum(fam_count[f].values()))[:top_fam]
+        # All configured rules are considered as confirmations, even S1 failures.
         reps = {"x:"+rn:rn for rn in rule_names}
         # extra confirmation rules (config stage2.combos.extra_confirm): paired with EVERY candidate,
         # same family allowed (e.g. SMC BOS + FVG), whether or not they passed stage 1 themselves
@@ -319,7 +322,7 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
                     jobs.append((tag, c, spec, side, costs)); meta[(c, tag)] = spec
             if use_combo:
                 for fam, r2 in reps.items():
-                    if r2 == rn or (not fam.startswith("x:") and fam == rows[k]["family"]):
+                    if r2 == rn:
                         continue
                     for w in within:
                         tag = f"cb|{rn}|{r2}|{w}"
@@ -332,6 +335,7 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
             trial_srs.append(v[0])
         s2_info["trials"] = len(summ)
         s2_info["planned_trials"]=len(jobs)
+        s2_info["unmeasured_trials"] = unmeasured_stage2(meta, res2)
         s2_info["research_trials"]=[{"coin":c,"variant":tag,"spec":meta[(c,tag)],"sharpe_bar":float(v[0]) if np.isfinite(v[0]) else None,"return":float(v[1]) if np.isfinite(v[1]) else None} for (c,tag),v in summ.items()]
         n_trials = max(1, len(trial_srs))
         # robust pick per candidate: score = min(own Sharpe, mean of its neighbours)
@@ -516,8 +520,11 @@ def markdown(res: dict, cfg: dict, roster_note: str = "") -> str:
         L.append(f"| {f['stage']} | {f['label']} | {f['eliminated']} | {f['remaining']} |")
     s2 = res.get("stage2") or {}
     if s2.get("enabled"):
-        L += ["", "## 2. aşama: filtre × çıkış × kombo (sadece S1'i geçen adaylarda)", "",
-              f"{s2.get('candidates', 0)} aday → {s2.get('trials', 0)} ek deneme (DSR'a eklendi). Her aday için "
+        L += ["", "## 2. aşama: filtre × çıkış × kombo (ölçülmüş tüm 1. aşama adayları)", "",
+              f"{s2.get('candidates', 0)} aday → {s2.get('trials', 0)} ölçülen / "
+              f"{s2.get('planned_trials', s2.get('trials', 0))} planlanan ek deneme "
+              f"(ölçülemeyen: {len(s2.get('unmeasured_trials', []))}). Ölçülen denemeler DSR'a eklendi; "
+              "ölçülemeyen hücreler özet JSON'unda ayrı kaydedildi. Her aday için "
               "en sağlam filtre/çıkış hücresi ve en sağlam kombo seçildi; kombo sadece kuralı tek başına geçerse aday olur. "
               "Seçilenler aynı S1–S7 adımlarından geçti.", "",
               "| Adım | Ne kontrol edilir | Elenen | Kalan |", "|---|---|---|---|"]
