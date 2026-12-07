@@ -120,7 +120,7 @@ def test_funnel_on_noise_finds_no_tier_a():
 
 
 def test_stage2_filters_exits_combos():
-    """Stage 2 widens only S1-passers, counts its trials, and its rows carry filter/exit/combo specs."""
+    """Stage 2 researches all measured base candidates, including S1 failures; gates stay unchanged."""
     p = _panel(4, 2600, seed=33)
     cfg = {"report_windows_years": [3, 0], "exit_id": 28, "side": "both",
            "screen": {"rules": ["donchian_breakout", "macd_cross", "rsi_reversal"], "min_years": 3.0,
@@ -130,7 +130,17 @@ def test_stage2_filters_exits_combos():
            "account": {"leverages": [1]}}
     res = screen.run(p, Costs(0.0006, 0.0005), cfg, workers=1)
     s1 = sum(1 for r in res["rows"].values() if r["stage_no"] == 1 and r["stage"] not in ("S0", "S1"))
-    assert res["stage2"]["candidates"] == s1
+    base = [r for r in res["rows"].values() if r["stage_no"] == 1]
+    assert len(base) > s1  # fixture includes failed standalone candidates
+    assert res["stage2"]["candidates"] == len(base)
+    stage2 = res["stage2"]
+    expected = {(r["coin"],r["rule"]) for r in base}
+    measured = {(r["coin"],r["spec"]["rule"]) for r in stage2["research_trials"]}
+    assert measured == expected
+    # 3 non-base filter/exit variants + 2 alternative rules × 2 windows per base.
+    assert stage2["planned_trials"] == len(base) * 7
+    assert stage2["trials"] == stage2["planned_trials"]
+    assert not stage2["unmeasured_trials"]
     base_trials = sum(len(rules.grid_points(rules.RULES[r].grid)) for r in cfg["screen"]["rules"]) * 4
     assert res["n_trials"] == base_trials + res["stage2"]["trials"]
     for r in res["rows"].values():
@@ -139,6 +149,14 @@ def test_stage2_filters_exits_combos():
             assert sp["filter"] != "none" or sp["exit_id"] != 28 or sp.get("confirm")
     if s1:
         assert res["stage2"]["trials"] > 0
+
+
+def test_stage2_failure_receipts_are_not_silent():
+    planned = {("A","a"):{"rule":"r"}, ("A","b"):{"rule":"r"}, ("B","c"):{"rule":"s"}}
+    results = [("a","A",(0.1,0.2,5),None), ("b","A",None,"source error")]
+    missing = screen.unmeasured_stage2(planned, results)
+    assert [(x["coin"],x["variant"],x["reason"]) for x in missing] == [
+        ("A","b","source error"), ("B","c","MISSING_RESULT")]
 
 
 def test_protection_study_runs_and_is_causal():
