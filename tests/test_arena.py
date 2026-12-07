@@ -159,6 +159,60 @@ def test_stage2_failure_receipts_are_not_silent():
         ("A","b","source error"), ("B","c","MISSING_RESULT")]
 
 
+def test_stage2_batch_preserves_independent_execution_and_failures():
+    from unittest.mock import patch
+    p = _panel(2, 380, seed=43)
+    coin = p.columns[0]
+    p.member = pd.DataFrame(True,index=p.index,columns=p.columns)
+    p.member.loc[p.index[120:135],coin] = False
+    p.c.loc[p.index[215],coin] = np.nan
+    p.costs_meta = {"price_limit":0.1, "min_adv":1}
+    costs = Costs(0.0006,0.0005,0.03,0.08)
+    jobs=[]
+    for side in ("long","short","both"):
+        for exit_id in (0,18,28):
+            for filt in ("none","trend_sma200","adx20"):
+                spec={"rule":"rsi_reversal","params":{"n":14,"lo":30,"exit":50},
+                      "filter":filt,"exit_id":exit_id,
+                      "confirm":{"rule":"donchian_breakout","params":{"entry":20,"exit":10},"within":3}
+                                if filt != "none" else None}
+                jobs.append((f"{side}-{exit_id}-{filt}",coin,spec,side,costs))
+    jobs.append(("invalid",coin,{"rule":"DOES_NOT_EXIST","params":{},"exit_id":28},"both",costs))
+    with patch.dict(screen._G, {"panel":p}):
+        old = {x[0]:x for x in (screen._spec_job(job) for job in jobs)}
+        new = {x[0]:x for batch in screen._spec_batches(jobs) for x in screen._spec_batch_job(batch)}
+    assert old.keys() == new.keys()
+    assert any(v[2] is not None and v[2][2] > 0 for v in old.values())
+    for tag, (_,c,metrics,error) in old.items():
+        assert new[tag][1] == c and bool(new[tag][3]) == bool(error)
+        if error is None:
+            np.testing.assert_allclose(metrics,new[tag][2],rtol=1e-12,atol=1e-12)
+            assert metrics[2] == new[tag][2][2]
+        else:
+            assert new[tag][2] is None
+
+
+def test_stage2_archive_keeps_every_cell_and_compact_receipt():
+    import gzip,hashlib,json,tempfile
+    measured=[{"coin":"A","variant":"positive","spec":{"rule":"r"},"return":.2},
+              {"coin":"A","variant":"negative","spec":{"rule":"r"},"return":-.1}]
+    missing=[{"coin":"B","variant":"missing","spec":{"rule":"s"},"reason":"source error"}]
+    stage={"enabled":True,"candidates":2,"planned_trials":3,"trials":2,
+           "research_trials":measured,"unmeasured_trials":missing}
+    with tempfile.TemporaryDirectory() as root:
+        path=Path(root)/"stage.jsonl.gz"
+        s=screen.archive_stage2(stage,path,artifact_name="test-archive")
+        assert "research_trials" not in s and "unmeasured_trials" not in s
+        assert s["unmeasured_count"]==1 and s["evidence_archive"]["records"]==3
+        assert s["evidence_archive"]["sha256"]==hashlib.sha256(path.read_bytes()).hexdigest()
+        with gzip.open(path,"rt") as f:records=[json.loads(line) for line in f]
+        assert records[1:]==[{"status":"MEASURED",**x} for x in measured]+[{"status":"UNMEASURED",**x} for x in missing]
+        import pytest
+        with pytest.raises(ValueError,match="count mismatch"):
+            screen.archive_stage2({**stage,"planned_trials":4},path)
+        assert s["evidence_archive"]["sha256"]==hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def test_protection_study_runs_and_is_causal():
     from lab import arena, protect
     rng = np.random.default_rng(4)
