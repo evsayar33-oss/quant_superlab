@@ -152,7 +152,9 @@ Sonra adım adım elenir. İlk takıldığı adım sade Türkçe ile yazılır (
 trend SMA200, ADX20, haftalık trend, BTC rejimi, düşük volatilite) ve iki sinyal kombosu (yapılandırılmış tüm diğer kurallar,
 0/3/5 bar onay penceresi) denenir. Her aday için en sağlam hücre seçilir (kendisi ve komşuları birlikte iyi olmalı);
 kombo, kuralın tek başına halini geçmezse aday olmaz. Ölçülen ek denemeler DSR'a eklenir; ölçülemeyen hücreler ayrı kaydedilir. Seçilen adaylara aynı S1–S7 adımları
-uygulanır. Kapatmak için `stage2.enabled: false` veya workflow girişi `stage2: off`.
+uygulanır. Çalıştırma 32 bağımsız denemelik ikili ağırlıklı gruplara ayrılır; her sinyal kendi asıl fiyat panelinde hesaplanır.
+Tüm ölçülen ve ölçülemeyen hücreler sıkıştırılmış SHA-256 kanıt dosyasına kaydedilir; Git özeti yalnız makbuzu içerir.
+Kapatmak için `stage2.enabled: false` veya workflow girişi `stage2: off`.
 
 **Zaman dilimleri:** `timeframes: [4h, 1d]`. Her biri ayrı arenadır (`decisions/arena/4h/`, `decisions/arena/1d/`),
 tarama paralel iki işte çalışır. Bar uzunluğuna bağlı rejim ayarları `by_timeframe` altında.
