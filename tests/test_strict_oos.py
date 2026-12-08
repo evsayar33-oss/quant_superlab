@@ -286,3 +286,14 @@ class StrictWalkForwardTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+def test_chronological_fragility_detects_concentrated_gain():
+    from lab.robustness import chronological_fragility
+    r=pd.Series([.01]*20+[-.001]*60,index=pd.date_range("2020-01-01",periods=80))
+    out=chronological_fragility(r)
+    assert len(out["blocks"])==4
+    assert out["positive_remaining"]==3
+    assert out["worst_remaining_return"]<0
+    assert out["not_new_oos_or_promotion"]
+    r.iloc[25]=float("nan")
+    assert chronological_fragility(r)=={}
