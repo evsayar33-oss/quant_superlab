@@ -1,0 +1,43 @@
+name: Arena native-data engineering canary (NO ORDERS)
+on:
+  push:
+    branches: [main, 'fix/**']
+    paths:
+      - 'lab/screen.py'
+      - 'lab/trade_engine.py'
+      - 'lab/rules.py'
+      - 'scripts/arena_native_canary.py'
+      - '.github/workflows/arena_native_canary.yml'
+  pull_request:
+    paths:
+      - 'lab/screen.py'
+      - 'lab/trade_engine.py'
+      - 'lab/rules.py'
+      - 'scripts/arena_native_canary.py'
+      - '.github/workflows/arena_native_canary.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Compare scalar and batched results on checksum-verified native bars
+        run: python -m scripts.arena_native_canary --out "$RUNNER_TEMP/arena-native-canary.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arena-native-canary-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/arena-native-canary.json
+            ${{ runner.temp }}/arena-native-canary-evidence.jsonl.gz
+          if-no-files-found: error
+          retention-days: 30

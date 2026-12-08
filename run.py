@@ -331,7 +331,7 @@ def do_arena(a, hyps) -> None:
     if a.site and built:
         from lab import dashboard
         dashboard.write_index(a.site, built)
-    if a.arena and failures:
+    if (a.arena or a.screen) and failures:
         raise RuntimeError(f"Arena incomplete: failed {failures}")
 
 
@@ -378,10 +378,7 @@ def _arena_one(a, hyps, cfg) -> dict | None:
     if a.screen:
         res = screen.run(p, costs, cfg)
         if res.get("error"):
-            print(res["error"])
-            if a.telegram:
-                telegram(f"🏟️ arena screen: {res['error']}")
-            return None
+            raise RuntimeError(f"Arena screen: {res['error']}")
         ro, note = arena.update_roster(res, cfg)
         gate = arena.gate_backtest(ro, p, costs, cfg)
         RESULTS.mkdir(exist_ok=True)

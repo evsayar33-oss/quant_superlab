@@ -4,7 +4,7 @@ import subprocess
 
 import pytest
 
-from scripts.arena_screen_reports import report_pairs
+from scripts.arena_screen_reports import report_pairs, expected_names
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,6 +26,18 @@ def test_screen_requires_fresh_complete_pairs(tmp_path):
     with pytest.raises(ValueError, match="duplicate"):
         report_pairs(tmp_path)
 
+
+def test_monthly_requires_complete_requested_matrix(tmp_path):
+    expected=expected_names("crypto_alts",["4h","1d"],["both","long","short"])
+    assert len(expected)==6
+    for i,name in enumerate(sorted(expected)):
+        (tmp_path/f"{name}.md").write_text("report")
+        if i!=0:(tmp_path/f"{name}.csv").write_text("csv")
+    with pytest.raises(ValueError,match="incomplete Arena matrix"):report_pairs(tmp_path,expected)
+    (tmp_path/f"{sorted(expected)[0]}.csv").write_text("csv")
+    assert len(report_pairs(tmp_path,expected))==6
+    (tmp_path/"arena_screen_other.md").write_text("unexpected")
+    with pytest.raises(ValueError,match="unexpected"):report_pairs(tmp_path,expected)
 
 def test_publish_preserves_old_results_and_refuses_stale_or_failed_fetch(tmp_path):
     remote, publisher, racer = [tmp_path / name for name in ("remote.git", "pub", "racer")]

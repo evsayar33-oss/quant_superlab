@@ -281,3 +281,7 @@ lab/dashboard.py       panel verisi (data.json)
 dashboard/index.html   telefon dostu panel (GitHub Pages)
 config/arena.yaml      arena eşikleri (sonuçlardan önce yazıldı)
 ```
+
+### Arena run reliability
+
+The monthly publisher requires every requested timeframe/side report pair and a successful matrix; partial successful cells remain isolated in their individual artifacts, never mislabeled as a complete monthly publication. A worker failure retains the ordered completed prefix and computes only the remainder. Stage-2 logs show progress and a labeled linear estimate, not a promise of run time. The native-data engineering canary separately compares scalar and batched results on checksum-verified fixed 2024 Binance LINK/BTC history in both timeframes and all three directions. It publishes compact evidence as an artifact, never commits a roster or sends orders, and is not a full monthly test or profitability claim.
