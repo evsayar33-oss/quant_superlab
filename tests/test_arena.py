@@ -120,7 +120,7 @@ def test_funnel_on_noise_finds_no_tier_a():
 
 
 def test_stage2_filters_exits_combos():
-    """Stage 2 can test all Stage 1 candidates and counts every additional trial."""
+    """Stage 2 researches all measured base candidates, including S1 failures; gates stay unchanged."""
     p = _panel(4, 2600, seed=33)
     cfg = {"report_windows_years": [3, 0], "exit_id": 28, "side": "both",
            "screen": {"rules": ["donchian_breakout", "macd_cross", "rsi_reversal"], "min_years": 3.0,
@@ -129,16 +129,88 @@ def test_stage2_filters_exits_combos():
                       "combos": {"enabled": True, "top_families": 3, "within": [0, 3]}},
            "account": {"leverages": [1]}}
     res = screen.run(p, Costs(0.0006, 0.0005), cfg, workers=1)
-    stage1 = [r for r in res["rows"].values() if r["stage_no"] == 1]
-    assert any(r["stage"] == "S1" for r in stage1)
-    assert res["stage2"]["candidates"] == len(stage1)
+    s1 = sum(1 for r in res["rows"].values() if r["stage_no"] == 1 and r["stage"] not in ("S0", "S1"))
+    base = [r for r in res["rows"].values() if r["stage_no"] == 1]
+    assert len(base) > s1  # fixture includes failed standalone candidates
+    assert res["stage2"]["candidates"] == len(base)
+    stage2 = res["stage2"]
+    expected = {(r["coin"],r["rule"]) for r in base}
+    measured = {(r["coin"],r["spec"]["rule"]) for r in stage2["research_trials"]}
+    assert measured == expected
+    # 3 non-base filter/exit variants + 2 alternative rules × 2 windows per base.
+    assert stage2["planned_trials"] == len(base) * 7
+    assert stage2["trials"] == stage2["planned_trials"]
+    assert not stage2["unmeasured_trials"]
     base_trials = sum(len(rules.grid_points(rules.RULES[r].grid)) for r in cfg["screen"]["rules"]) * 4
     assert res["n_trials"] == base_trials + res["stage2"]["trials"]
     for r in res["rows"].values():
         if r["stage_no"] == 2:
             sp = r["spec"]
             assert sp["filter"] != "none" or sp["exit_id"] != 28 or sp.get("confirm")
-    assert res["stage2"]["trials"] > 0
+    if s1:
+        assert res["stage2"]["trials"] > 0
+
+
+def test_stage2_failure_receipts_are_not_silent():
+    planned = {("A","a"):{"rule":"r"}, ("A","b"):{"rule":"r"}, ("B","c"):{"rule":"s"}}
+    results = [("a","A",(0.1,0.2,5),None), ("b","A",None,"source error")]
+    missing = screen.unmeasured_stage2(planned, results)
+    assert [(x["coin"],x["variant"],x["reason"]) for x in missing] == [
+        ("A","b","source error"), ("B","c","MISSING_RESULT")]
+
+
+def test_stage2_batch_preserves_independent_execution_and_failures():
+    from unittest.mock import patch
+    p = _panel(2, 380, seed=43)
+    coin = p.columns[0]
+    p.member = pd.DataFrame(True,index=p.index,columns=p.columns)
+    p.member.loc[p.index[120:135],coin] = False
+    p.c.loc[p.index[215],coin] = np.nan
+    p.costs_meta = {"price_limit":0.1, "min_adv":1}
+    costs = Costs(0.0006,0.0005,0.03,0.08)
+    jobs=[]
+    for side in ("long","short","both"):
+        for exit_id in (0,18,28):
+            for filt in ("none","trend_sma200","adx20"):
+                spec={"rule":"rsi_reversal","params":{"n":14,"lo":30,"exit":50},
+                      "filter":filt,"exit_id":exit_id,
+                      "confirm":{"rule":"donchian_breakout","params":{"entry":20,"exit":10},"within":3}
+                                if filt != "none" else None}
+                jobs.append((f"{side}-{exit_id}-{filt}",coin,spec,side,costs))
+    jobs.append(("invalid",coin,{"rule":"DOES_NOT_EXIST","params":{},"exit_id":28},"both",costs))
+    with patch.dict(screen._G, {"panel":p}):
+        old = {x[0]:x for x in (screen._spec_job(job) for job in jobs)}
+        new = {x[0]:x for batch in screen._spec_batches(jobs) for x in screen._spec_batch_job(batch)}
+    assert old.keys() == new.keys()
+    assert any(v[2] is not None and v[2][2] > 0 for v in old.values())
+    for tag, (_,c,metrics,error) in old.items():
+        assert new[tag][1] == c and bool(new[tag][3]) == bool(error)
+        if error is None:
+            np.testing.assert_allclose(metrics,new[tag][2],rtol=1e-12,atol=1e-12)
+            assert metrics[2] == new[tag][2][2]
+        else:
+            assert new[tag][2] is None
+
+
+def test_stage2_archive_keeps_every_cell_and_compact_receipt():
+    import gzip,hashlib,json,tempfile
+    measured=[{"coin":"A","variant":"positive","spec":{"rule":"r"},"return":.2},
+              {"coin":"A","variant":"negative","spec":{"rule":"r"},"return":-.1}]
+    missing=[{"coin":"B","variant":"missing","spec":{"rule":"s"},"reason":"source error"}]
+    stage={"enabled":True,"candidates":2,"planned_trials":3,"trials":2,
+           "research_trials":measured,"unmeasured_trials":missing}
+    with tempfile.TemporaryDirectory() as root:
+        path=Path(root)/"stage.jsonl.gz"
+        s=screen.archive_stage2(stage,path,artifact_name="test-archive")
+        assert "research_trials" not in s and "unmeasured_trials" not in s
+        assert s["unmeasured_count"]==1 and s["evidence_archive"]["records"]==3
+        assert s["evidence_archive"]["sha256"]==hashlib.sha256(path.read_bytes()).hexdigest()
+        with gzip.open(path,"rt") as f:records=[json.loads(line) for line in f]
+        assert records[1:]==[{"status":"MEASURED",**x} for x in measured]+[{"status":"UNMEASURED",**x} for x in missing]
+        import pytest
+        with pytest.raises(ValueError,match="count mismatch"):
+            screen.archive_stage2({**stage,"planned_trials":4},path)
+        assert s["evidence_archive"]["sha256"]==hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def test_protection_study_runs_and_is_causal():

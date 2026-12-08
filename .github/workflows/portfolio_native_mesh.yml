@@ -17,8 +17,7 @@ on:
       - 'research/portfolio_qualification/mesh.py'
       - 'research/portfolio_qualification/scope.py'
       - 'research/portfolio_qualification/catalog.json'
-      - 'research/portfolio_qualification/test_mesh.py'
-      - 'research/portfolio_qualification/test_free_history*.py'
+      - 'research/portfolio_qualification/test_*.py'
       - 'research/source_discovery/telemetry.py'
 permissions:
   contents: write
@@ -39,6 +38,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Install numerical diagnostics dependency
+        run: python -m pip install 'numpy==2.3.5'
       - name: Native evidence integrity and domain contract tests
         run: |
           python -m unittest discover -s research/portfolio_qualification -p 'test_*.py' -v

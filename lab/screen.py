@@ -68,6 +68,17 @@ def run_variant(p: Panel, rule: str, params: dict, exit_id: int, side: str, cost
     on the same bar or within the previous `within` bars.
     Returns stand-alone 1x returns per coin, SIGNED held exposure per coin
     (+1 long, -1 short, 0 flat; partial exits give fractions) and the trade log."""
+    sig = make_variant_signals(p, rule, params, filt, confirm, delay)
+    n = p.c.shape[1]
+    res = run_trades(p, sig, exit_cfg or EXIT_GRID[exit_id], costs, side, None, per_asset=True)
+    R = res.meta["asset_returns"] * n
+    X = res.meta["held_weights"].reindex(R.index).fillna(0.0) * n
+    R = R.where(p.c.notna().cummax(), np.nan)          # NaN before a coin has data
+    return R, X, res.meta["trades"]
+
+
+def make_variant_signals(p, rule, params, filt="none", confirm=None, delay=0):
+    """Build signals on the exact original panel before any batching."""
     sig = rules.RULES[rule].fn(p, **params)
     if confirm:
         sec = rules.RULES[confirm["rule"]].fn(p, **_tuples(confirm.get("params") or {}))
@@ -76,13 +87,7 @@ def run_variant(p: Panel, rule: str, params: dict, exit_id: int, side: str, cost
         sig = rules.apply_filter(sig, p, filt)
     if delay:
         sig = shift_signals(sig, delay)
-    n = p.c.shape[1]
-    res = run_trades(p, sig, exit_cfg or EXIT_GRID[exit_id], costs, side, None, per_asset=True)
-    R = res.meta["asset_returns"] * n
-    X = res.meta["held_weights"].reindex(R.index).fillna(0.0) * n
-    R = R.where(p.c.notna().cummax(), np.nan)          # NaN before a coin has data
-    return R, X, res.meta["trades"]
-
+    return sig
 
 def _tuples(d: dict) -> dict:
     return {k: tuple(v) if isinstance(v, list) else v for k, v in (d or {}).items()}
@@ -169,6 +174,146 @@ def _spec_job(args):
         return tag, coin, None, str(e)
     r = R[coin].dropna()
     return tag, coin, (_sr_bar(r), float((1 + r).prod() - 1) if len(r) else 0.0, int(len(tr))), None
+
+
+# A power-of-two width keeps equal 1/N sizing exactly representable in binary.
+# Spare columns are neutral; no actual asset or hypothesis is omitted.
+STAGE2_BATCH = 32
+
+
+def _spec_batches(jobs):
+    grouped = {}
+    for job in jobs:
+        tag, coin, spec, side, costs = job
+        grouped.setdefault((coin, spec["exit_id"], side, costs.commission, costs.slippage,
+                            costs.borrow_annual, costs.funding_annual), []).append(job)
+    return [items[i:i+STAGE2_BATCH] for items in grouped.values()
+            for i in range(0, len(items), STAGE2_BATCH)]
+
+
+def _spec_batch_job(jobs):
+    """Evaluate independent virtual positions on the same native price path.
+
+    Each cell's rule/confirmation/filter is calculated on its original single
+    asset, exactly as _spec_job does. Only the already-built signals share one
+    vectorized execution pass. No data, rules, costs or failed cells are dropped.
+    """
+    if len(jobs) == 1:
+        return [_spec_job(jobs[0])]
+    coin, exit_id, side, costs = jobs[0][1], jobs[0][2]["exit_id"], jobs[0][3], jobs[0][4]
+    q = subpanel(_G["panel"], [coin])
+    successful, failed = [], []
+    for job in jobs:
+        tag, c, spec, mode, fee = job
+        if (c, spec["exit_id"], mode, fee) != (coin, exit_id, side, costs):
+            raise ValueError("unmatched stage-2 batch")
+        try:
+            sig = make_variant_signals(q, spec["rule"], _tuples(spec["params"]),
+                                       spec.get("filter", "none"), spec.get("confirm"))
+            fields = (sig.entry_long, sig.exit_long, sig.entry_short, sig.exit_short)
+            # Match trade_engine.arr alignment, missing signal and NaN semantics.
+            arrays = [np.zeros(len(q.index), dtype=bool) if f is None else
+                      f.reindex(index=q.index,columns=q.columns).fillna(False).to_numpy().astype(bool)[:,0]
+                      for f in fields]
+            successful.append((tag, arrays))
+        except Exception as exc:
+            failed.append((tag, c, None, str(exc)))
+    if not successful:
+        return failed
+    try:
+        width = STAGE2_BATCH
+        names = [f"trial_{i}" for i in range(width)]
+        def duplicate(frame):
+            return pd.DataFrame(np.repeat(frame.to_numpy(), width, axis=1), index=q.index, columns=names)
+        virtual = replace(q, o=duplicate(q.o), h=duplicate(q.h), l=duplicate(q.l),
+                          c=duplicate(q.c), v=duplicate(q.v),
+                          member=None if q.member is None else duplicate(q.member))
+        matrices = [np.zeros((len(q.index),width), dtype=bool) for _ in range(4)]
+        for i, (_, arrays) in enumerate(successful):
+            for m, a in zip(matrices, arrays):
+                m[:,i] = a
+        signals = Signals(*(pd.DataFrame(m,index=q.index,columns=names) for m in matrices))
+        result = run_trades(virtual, signals, EXIT_GRID[exit_id], costs, side, None, per_asset=True)
+        returns = result.meta["asset_returns"] * width
+        valid = q.c[coin].notna().cummax()
+        counts = result.meta["trades"]["asset"].value_counts()
+        for i, (tag, _) in enumerate(successful):
+            r = returns[names[i]].where(valid).dropna()
+            failed.append((tag, coin, (_sr_bar(r), float((1+r).prod()-1) if len(r) else 0.0,
+                                       int(counts.get(names[i],0))), None))
+        return failed
+    except Exception:
+        # Isolate any unexpected vectorized execution failure; never convert
+        # errors into zero-return trials or silently discard the remaining cells.
+        return [_spec_job(job) for job in jobs]
+
+
+def unmeasured_stage2(planned, results):
+    """Preserve failed/missing cells so incomplete coverage cannot look complete."""
+    measured = {(coin, tag) for tag, coin, value, _ in results if value is not None}
+    reasons = {(coin, tag): str(error)[:300] if error else "NO_RESULT"
+               for tag, coin, value, error in results if value is None}
+    return [{"coin": coin, "variant": tag, "spec": spec,
+             "reason": reasons.get((coin, tag), "MISSING_RESULT")}
+            for (coin, tag), spec in planned.items() if (coin, tag) not in measured]
+
+
+def archive_stage2(stage2, path, *, artifact_name=None, context=None):
+    """Lossless deterministic compressed evidence; keep only receipt in Git."""
+    import gzip
+    import hashlib
+    import json
+    from pathlib import Path
+    p = Path(path)
+    p.parent.mkdir(parents=True,exist_ok=True)
+    stage2 = stage2 or {}
+    measured = stage2.get("research_trials", [])
+    missing = stage2.get("unmeasured_trials", [])
+    planned = stage2.get("planned_trials", stage2.get("trials", 0))
+    if len(measured) != stage2.get("trials",0) or len(measured)+len(missing) != planned:
+        raise ValueError("stage-2 evidence count mismatch")
+    compact = {k:v for k,v in stage2.items() if k not in ("research_trials","unmeasured_trials")}
+    compact["unmeasured_count"] = len(missing)
+    tmp = p.with_suffix(p.suffix+".tmp")
+    def line(obj):
+        return (json.dumps(obj,sort_keys=True,separators=(",",":"),ensure_ascii=False,
+                           default=str,allow_nan=False)+"\n").encode()
+    original_hash = hashlib.sha256()
+    decoded_hash = hashlib.sha256()
+    try:
+        with tmp.open("wb") as raw:
+            with gzip.GzipFile(filename="",fileobj=raw,mode="wb",mtime=0,compresslevel=6) as sink:
+                def write(record):
+                    payload = line(record)
+                    original_hash.update(payload)
+                    sink.write(payload)
+                write({"schema":"arena.stage2.evidence.v1","planned":planned,
+                       "measured":len(measured),"unmeasured":len(missing),"context":context or {}})
+                for status, cells in (("MEASURED",measured),("UNMEASURED",missing)):
+                    for cell in cells:
+                        write({"status":status,**cell})
+        # Verify byte-for-byte decoded payload as well as counts and transport SHA.
+        with gzip.open(tmp,"rb") as source:
+            first=next(source)
+            decoded_hash.update(first)
+            header=json.loads(first)
+            counts={"MEASURED":0,"UNMEASURED":0}
+            for item in source:
+                decoded_hash.update(item)
+                counts[json.loads(item)["status"]]+=1
+        if (counts != {"MEASURED":len(measured),"UNMEASURED":len(missing)}
+                or header["planned"]!=planned or original_hash.digest()!=decoded_hash.digest()):
+            raise ValueError("stage-2 archive round-trip mismatch")
+        with tmp.open("rb") as source:
+            sha=hashlib.file_digest(source,"sha256").hexdigest()
+        tmp.replace(p)
+    finally:
+        tmp.unlink(missing_ok=True)
+    compact["evidence_archive"]={"schema":"arena.stage2.evidence.v1","filename":p.name,
+                                 "artifact_name":artifact_name,"sha256":sha,"bytes":p.stat().st_size,
+                                 "records":planned,"compression":"gzip-jsonl","round_trip_verified":True,
+                                 "logical_sha256":original_hash.hexdigest()}
+    return compact
 
 
 def _pmap(fn, jobs, workers):
@@ -280,7 +425,7 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
     rows, series = evaluate(cands, ctx)
     n_stage1_rows = len(rows)
 
-    # Stage 2 explores filters, exits and combinations across the Stage 1 candidates.
+    # ---------------- stage 2: filters x exits and two-signal combos for all measured stage-1 candidates
     s2 = cfg.get("stage2", {})
     s2_info = {"enabled": bool(s2.get("enabled", False)), "trials": 0, "candidates": 0}
     if s2_info["enabled"]:
@@ -290,15 +435,8 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
         filters = list(s2.get("filters", ["none"]))
         exits = [int(x) for x in s2.get("exits", [exit_id])]
         within = [int(x) for x in (s2.get("combos", {}) or {}).get("within", [0, 3, 5])]
-        top_fam = int((s2.get("combos", {}) or {}).get("top_families", 6))
         use_combo = bool((s2.get("combos", {}) or {}).get("enabled", True))
-        # Confirmation rules use the centre of each selected rule's grid.
-        fam_count: dict[str, dict] = {}
-        for k in base:
-            r = rows[k]
-            fam_count.setdefault(r["family"], {}).setdefault(r["rule"], 0)
-            fam_count[r["family"]][r["rule"]] += 1
-        fams = sorted(fam_count, key=lambda f: -sum(fam_count[f].values()))[:top_fam]
+        # All configured rules are considered as confirmations, even S1 failures.
         reps = {"x:"+rn:rn for rn in rule_names}
         # extra confirmation rules (config stage2.combos.extra_confirm): paired with EVERY candidate,
         # same family allowed (e.g. SMC BOS + FVG), whether or not they passed stage 1 themselves
@@ -319,19 +457,26 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
                     jobs.append((tag, c, spec, side, costs)); meta[(c, tag)] = spec
             if use_combo:
                 for fam, r2 in reps.items():
-                    if r2 == rn or (not fam.startswith("x:") and fam == rows[k]["family"]):
+                    if r2 == rn:
                         continue
                     for w in within:
                         tag = f"cb|{rn}|{r2}|{w}"
                         spec = {**sp, "confirm": {"rule": r2, "params": centre(r2), "within": w}}
                         jobs.append((tag, c, spec, side, costs)); meta[(c, tag)] = spec
         print(f"[screen] stage 2: {len(base)} candidates -> {len(jobs)} filter/exit/combo variants")
-        res2 = _pmap(_spec_job, jobs, workers)
+        batches = _spec_batches(jobs)
+        print(f"[screen] stage 2: {len(batches)} bounded execution batches (all trial cells retained)")
+        batched = _pmap(_spec_batch_job, batches, workers)
+        res2 = [cell for batch in batched for cell in batch]
+        # Preserve the legacy plan ordering (including ties and DSR inputs).
+        by_key = {(c,tag):(tag,c,v,err) for tag,c,v,err in res2}
+        res2 = [by_key[(c,tag)] for tag,c,_,_,_ in jobs if (c,tag) in by_key]
         summ = {(c, tag): v for tag, c, v, err in res2 if v is not None}
         for (c, tag), v in summ.items():
             trial_srs.append(v[0])
         s2_info["trials"] = len(summ)
         s2_info["planned_trials"]=len(jobs)
+        s2_info["unmeasured_trials"] = unmeasured_stage2(meta, res2)
         s2_info["research_trials"]=[{"coin":c,"variant":tag,"spec":meta[(c,tag)],"sharpe_bar":float(v[0]) if np.isfinite(v[0]) else None,"return":float(v[1]) if np.isfinite(v[1]) else None} for (c,tag),v in summ.items()]
         n_trials = max(1, len(trial_srs))
         # robust pick per candidate: score = min(own Sharpe, mean of its neighbours)
@@ -516,8 +661,11 @@ def markdown(res: dict, cfg: dict, roster_note: str = "") -> str:
         L.append(f"| {f['stage']} | {f['label']} | {f['eliminated']} | {f['remaining']} |")
     s2 = res.get("stage2") or {}
     if s2.get("enabled"):
-        L += ["", "## 2. aşama: filtre × çıkış × kombo (sadece S1'i geçen adaylarda)", "",
-              f"{s2.get('candidates', 0)} aday → {s2.get('trials', 0)} ek deneme (DSR'a eklendi). Her aday için "
+        L += ["", "## 2. aşama: filtre × çıkış × kombo (ölçülmüş tüm 1. aşama adayları)", "",
+              f"{s2.get('candidates', 0)} aday → {s2.get('trials', 0)} ölçülen / "
+              f"{s2.get('planned_trials', s2.get('trials', 0))} planlanan ek deneme "
+              f"(ölçülemeyen: {len(s2.get('unmeasured_trials', []))}). Ölçülen denemeler DSR'a eklendi; "
+              "ölçülemeyen hücreler doğrulanmış kanıt arşivinde ayrı kaydedilir. Her aday için "
               "en sağlam filtre/çıkış hücresi ve en sağlam kombo seçildi; kombo sadece kuralı tek başına geçerse aday olur. "
               "Seçilenler aynı S1–S7 adımlarından geçti.", "",
               "| Adım | Ne kontrol edilir | Elenen | Kalan |", "|---|---|---|---|"]

@@ -405,8 +405,16 @@ def _arena_one(a, hyps, cfg) -> dict | None:
             d["variant"] = r["variant"]
             d["stage_no"] = r["stage_no"]
             surv.append(d)
+        stage2_receipt = screen.archive_stage2(
+            res.get("stage2"), RESULTS / f"arena_stage2_{tag}.jsonl.gz",
+            artifact_name=os.getenv("ARENA_STAGE2_ARTIFACT"),
+            context={"universe":cfg["universe"],"timeframe":cfg["timeframe"],"side":cfg["side"],
+                     "data_start":res["data_start"],"data_end":res["data_end"],
+                     "costs":vars(costs),"head_sha":os.getenv("GITHUB_SHA"),
+                     "run_id":os.getenv("GITHUB_RUN_ID"),"run_attempt":os.getenv("GITHUB_RUN_ATTEMPT")})
+        print("ARENA_STAGE2_EVIDENCE", stage2_receipt["evidence_archive"])
         arena._write(arena.SUMMARY, {"date": date.today().isoformat(), "universe": cfg["universe"],
-                                     "funnel2": res.get("funnel2"), "stage2": res.get("stage2"),
+                                     "funnel2": res.get("funnel2"), "stage2": stage2_receipt,
                                      "timeframe": cfg["timeframe"], "n_trials": res["n_trials"],
                                      "n_variant_runs": res["n_variant_runs"], "coins_ok": len(res["coins"]),
                                      "coins_total": len(res["years"]), "funnel": res["funnel"], "survivors": surv,

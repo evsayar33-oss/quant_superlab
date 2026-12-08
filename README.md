@@ -66,7 +66,8 @@ Eski quant_lab belgesi: [`docs/QUANT_LAB.md`](docs/QUANT_LAB.md). ICT belgesi: [
 
 ### Kalıcı strateji ve kanıt kütüphanesi (araştırma, emir yok)
 
-- [Canlı kaynak kataloğu](../../tree/research/strategy-evidence-index/evidence/strategy_library): kamuya açık 10 proje için commit/Git blob kimliği, arşiv konumu, eksik kaynak ve kapasite eğilimleri; US F1 özel repo olduğu için kamuya açık indekse alınmaz.
+- [Canlı kaynak kataloğu](../../tree/research/strategy-evidence-index/evidence/strategy_library): kamuya açık 11 proje için commit/Git blob kimliği, arşiv konumu, eksik kaynak ve kapasite eğilimleri; US F1 özel repo olduğu için kamuya açık indekse alınmaz.
+- Temel İşlem: kaynak dalındaki günlük sıkıştırılmış araştırma raporları, ilk pozitif aday işaretçileri, kapsam ve mühürlü ileri test özeti de salt okunur aranabilir. Ham mum/işlem verisi kopyalanmaz; bu bağlantı ACCEPT veya PAPER/LIVE izni değildir.
 - [Strategy evidence library](../../actions/workflows/strategy_evidence_library.yml): `search`, repo, arama kelimeleri, tam strateji/rule ID, Eaverse asset, `positive`, `deep`. Sonuçta kesin kaynak konumu, kayıt yolu, hash, özgün metrikler ve varsa arşivden doğrulanmış tam strateji tanımı yer alır. Eaverse eski teknik/olay kayıtlarını SQLite+SHA arşivinden; EAR V18 karma gzip/raw hash zincirini ardışık okur.
 - Bir sonuç veya pozitif metrik ACCEPT değildir. Eski kayıtlar yeniden yazılmaz. Eksik/ertelenmiş kaynaklar sıfır sonuç sayılmaz. `results_truncated` daha çok eşleşme olduğunu bildirir; dar sorgu ile yeniden aranabilir. Ortak indeks yalnız konumları ve küçük ölçüm geçmişini saklar; ayrıntı yerel sorguda okunur; arama artifact'ı tarihin tek kopyası değildir.
 - Özel repo, yetkili checkout içinde `python -m research.portfolio_qualification.strategy_library local-search --repo us_f1_bot --root /path/to/private/checkout --out results.json` ile yerel ve ağsız sorgulanabilir; sonuçları public repo'ya yüklemeyin.
