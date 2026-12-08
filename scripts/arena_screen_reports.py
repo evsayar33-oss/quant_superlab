@@ -1,10 +1,11 @@
 """Refuse to publish a monthly screen with no complete new result."""
 import argparse
+import json
 from pathlib import Path
 import shutil
 
 
-def report_pairs(source):
+def report_pairs(source, expected=None):
     groups = {}
     for path in sorted(source.rglob("arena_screen_*")):
         if path.suffix not in {".md", ".csv"} or not path.is_file():
@@ -17,15 +18,32 @@ def report_pairs(source):
              and p[".md"].parent == p[".csv"].parent]
     if not pairs:
         raise ValueError("no complete fresh Arena screen report")
+    if expected is not None:
+        complete={pair[".md"].stem for pair in pairs}
+        if complete!=set(expected) or set(groups)!=set(expected):
+            raise ValueError(f"incomplete Arena matrix: missing={sorted(set(expected)-complete)}, "
+                             f"unexpected={sorted(set(groups)-set(expected))}")
     return pairs
+
+def expected_names(universe,timeframes,sides):
+    if not universe or not timeframes or not sides:
+        raise ValueError("empty Arena matrix")
+    return {f"arena_screen_{universe}_{tf}"+("" if side=="both" else f"_{side}")
+            for tf in timeframes for side in sides}
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path)
     parser.add_argument("--copy-to", type=Path)
+    parser.add_argument("--universe")
+    parser.add_argument("--timeframes")
+    parser.add_argument("--sides")
     args = parser.parse_args()
-    pairs = report_pairs(args.source)
+    expected=None
+    if any((args.universe,args.timeframes,args.sides)):
+        expected=expected_names(args.universe,json.loads(args.timeframes),json.loads(args.sides))
+    pairs = report_pairs(args.source,expected)
     if args.copy_to:
         args.copy_to.mkdir(parents=True, exist_ok=True)
         for group in pairs:

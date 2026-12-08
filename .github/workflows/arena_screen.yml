@@ -63,14 +63,25 @@ jobs:
           CHAT_ID: ${{ secrets.CHAT_ID }}
           LAB_CACHE_HOURS: "0"
           ARENA_STAGE2_ARTIFACT: arena-stage2-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.timeframe }}-${{ matrix.side }}
+          ARENA_TF: ${{ matrix.timeframe }}
+          ARENA_SIDE: ${{ matrix.side }}
+          ARENA_S2: ${{ github.event.inputs.stage2 || 'config' }}
+          ARENA_UNIVERSE: ${{ github.event.inputs.universe || '' }}
         run: |
-          ARGS="--screen --timeframe ${{ matrix.timeframe }} --side ${{ matrix.side }} --telegram"
-          S2="${{ github.event.inputs.stage2 }}"
-          if [ "$S2" = "on" ] || [ "$S2" = "off" ]; then ARGS="$ARGS --stage2 $S2"; fi
-          if [ -n "${{ github.event.inputs.universe }}" ]; then ARGS="$ARGS --universe ${{ github.event.inputs.universe }}"; fi
-          python run.py $ARGS
-      - name: Verify the new screen report before committing the roster
-        run: python scripts/arena_screen_reports.py results
+          ARGS=(--screen --timeframe "$ARENA_TF" --side "$ARENA_SIDE" --telegram)
+          if [ "$ARENA_S2" = "on" ] || [ "$ARENA_S2" = "off" ]; then ARGS+=(--stage2 "$ARENA_S2"); fi
+          if [ -n "$ARENA_UNIVERSE" ]; then ARGS+=(--universe "$ARENA_UNIVERSE"); fi
+          python run.py "${ARGS[@]}"
+      - name: Verify the exact matrix report before committing the roster
+        env:
+          ARENA_UNIVERSE: ${{ github.event.inputs.universe || '' }}
+          ARENA_TF: ${{ matrix.timeframe }}
+          ARENA_SIDE: ${{ matrix.side }}
+        run: |
+          U="${ARENA_UNIVERSE:-$(python -c 'import yaml; print(yaml.safe_load(open("config/arena.yaml"))["universe"])')}"
+          python scripts/arena_screen_reports.py results --universe "$U" \
+            --timeframes "$(python -c 'import os,json; print(json.dumps([os.environ["ARENA_TF"]]))')" \
+            --sides "$(python -c 'import os,json; print(json.dumps([os.environ["ARENA_SIDE"]]))')"
       - name: Archive measured and unmeasured stage-2 cells before Git publication
         uses: actions/upload-artifact@v4
         with:
@@ -97,7 +108,7 @@ jobs:
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
   publish:
     needs: screen
-    if: always()
+    if: always() && needs.screen.result == 'success'
     timeout-minutes: 360
     runs-on: ubuntu-latest
     concurrency:
@@ -113,8 +124,14 @@ jobs:
         with:
           pattern: arena-screen-*
           path: _parts
-      - name: Publish only complete fresh screen results
-        run: python3 scripts/arena_screen_reports.py _parts --copy-to results
+      - name: Publish only the complete requested matrix
+        env:
+          ARENA_UNIVERSE: ${{ github.event.inputs.universe || '' }}
+          ARENA_TIMEFRAMES: ${{ github.event.inputs.timeframes || '["4h","1d"]' }}
+          ARENA_SIDES: ${{ github.event.inputs.sides || '["both","long","short"]' }}
+        run: |
+          U="${ARENA_UNIVERSE:-$(awk '/^universe:/{print $2; exit}' config/arena.yaml)}"
+          python3 scripts/arena_screen_reports.py _parts --copy-to results --universe "$U" --timeframes "$ARENA_TIMEFRAMES" --sides "$ARENA_SIDES"
       - env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash scripts/publish_results.sh

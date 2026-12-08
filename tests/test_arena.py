@@ -292,3 +292,21 @@ if __name__ == "__main__":
         if k.startswith("test_"):
             fn()
             print("ok", k)
+
+
+def test_stage2_worker_recovery_does_not_repeat_completed_prefix(monkeypatch):
+    class Pool:
+        def __init__(self,*args,**kwargs):pass
+        def __enter__(self):return self
+        def __exit__(self,*a):pass
+        def map(self,fn,jobs,chunksize):
+            yield fn(jobs[0])
+            yield fn(jobs[1])
+            raise RuntimeError("worker interrupted")
+    calls=[]
+    def fn(x):
+        calls.append(x)
+        return x*2
+    monkeypatch.setattr(screen,"ProcessPoolExecutor",Pool)
+    assert screen._pmap(fn,list(range(6)),2)==[0,2,4,6,8,10]
+    assert calls==list(range(6))

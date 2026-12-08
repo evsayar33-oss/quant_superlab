@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import math
 import os
+from time import monotonic
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 
@@ -318,14 +319,35 @@ def archive_stage2(stage2, path, *, artifact_name=None, context=None):
 
 def _pmap(fn, jobs, workers):
     workers = workers or int(os.environ.get("LAB_WORKERS", os.cpu_count() or 1))
+    results=[]
+    stage2 = fn is _spec_batch_job
+    start=last=monotonic()
+    def record(value):
+        nonlocal last
+        results.append(value)
+        now=monotonic()
+        if stage2 and (now-last>=60 or len(results)==len(jobs)):
+            elapsed=max(now-start,1e-9)
+            print(f"[screen] stage 2 progress: {len(results)}/{len(jobs)} batches; "
+                  f"elapsed={elapsed:.1f}s; linear_remaining_estimate="
+                  f"{elapsed*(len(jobs)-len(results))/len(results):.1f}s",flush=True)
+            last=now
     if workers > 1 and len(jobs) > 4:
         import multiprocessing as mp
         try:
             with ProcessPoolExecutor(workers, mp_context=mp.get_context("fork")) as ex:
-                return list(ex.map(fn, jobs, chunksize=max(1, len(jobs) // (workers * 8))))
-        except Exception:  # noqa: BLE001
-            pass
-    return [fn(j) for j in jobs]
+                chunk=max(1,len(jobs)//(workers*8))
+                if stage2:chunk=min(chunk,4)
+                for value in ex.map(fn,jobs,chunksize=chunk):
+                    record(value)
+        except Exception as exc:  # noqa: BLE001
+            # Preserve the ordered completed prefix. A worker failure must
+            # not silently restart hundreds of thousands of completed cells.
+            print(f"[screen] worker recovery: {type(exc).__name__}; "
+                  f"retained={len(results)}; remaining={len(jobs)-len(results)}",flush=True)
+    for job in jobs[len(results):]:
+        record(fn(job))
+    return results
 
 
 def neighbours(grid: dict) -> dict[int, list[int]]:

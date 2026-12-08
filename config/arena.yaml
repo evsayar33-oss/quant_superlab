@@ -13,7 +13,7 @@ exit_id: 28                # trade_engine.EXIT_GRID[28] = 2 ATR stop + 3 ATR cha
                            # (one pre-chosen exit = fewer trials; perps always need a hard stop)
 
 # Stage 2 runs on EVERY screen (switch it off here, or per run with the workflow input `stage2`).
-# Only candidates that passed S1 in stage 1 are widened, so the extra trials stay bounded.
+# Every measured stage-1 candidate is widened, even when it fails S1.
 # Every stage-2 trial is added to the Deflated Sharpe count; the same S1-S7 steps apply.
 stage2:
   enabled: true
@@ -23,7 +23,7 @@ stage2:
                                    # | 20 2 ATR stop, stop moves to ENTRY (breakeven) at +1R
   combos:
     enabled: true
-    top_families: 6        # confirmation rules: the most frequent S1-passing rule of each top family
+    top_families: 6        # legacy setting; all configured confirmation rules are now tested
     within: [0, 3, 5]      # confirmation on the same bar or within the last 3 / 5 bars
     # 2026-10-18: SMC / divergence / pivot rules are also tried as confirmation for every candidate
     extra_confirm: [smc_bos, smc_choch, smc_fvg, smc_order_block, smc_liquidity_sweep, smc_ote,
