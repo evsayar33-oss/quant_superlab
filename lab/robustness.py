@@ -99,6 +99,28 @@ def regime_block_path_stress(r: pd.Series, turnover: pd.Series | None = None, *,
     }
 
 
+def chronological_fragility(r: pd.Series, blocks: int = 4) -> dict:
+    """Preserve OOS boundaries; omit each contiguous block, not a selected best period."""
+    x=pd.Series(r,dtype=float)
+    if blocks<2 or len(x)<blocks*20 or not x.index.is_monotonic_increasing or x.index.has_duplicates:
+        return {}
+    a=x.to_numpy()
+    if not np.isfinite(a).all() or (a<=-1).any():return {}
+    logs=np.log1p(a)
+    pieces=np.array_split(np.arange(len(a)),blocks)
+    total=float(logs.sum())
+    rows=[]
+    for ids in pieces:
+        contribution=float(logs[ids].sum())
+        rows.append({"from":str(x.index[ids[0]]),"to":str(x.index[ids[-1]]),"n":len(ids),
+                     "block_return":float(np.expm1(contribution)),
+                     "remaining_return":float(np.expm1(total-contribution))})
+    return {"method":"CHRONOLOGICAL_LEAVE_ONE_BLOCK_OUT","blocks":rows,
+            "positive_remaining":sum(v["remaining_return"]>0 for v in rows),
+            "worst_remaining_return":min(v["remaining_return"] for v in rows),
+            "diagnostic_only":True,"not_new_oos_or_promotion":True}
+
+
 def random_entry_test(cand, p: Panel, v, costs: Costs, n: int = 25, seed: int = 2) -> dict:
     """Random entries with the SAME exits, sizing and (calibrated) number of trades.
     Compares return per unit of market exposure, so a strategy is not rewarded for simply
