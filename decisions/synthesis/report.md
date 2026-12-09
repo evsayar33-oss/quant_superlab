@@ -1,22 +1,22 @@
 # H072 sentez çalışması — endeksi yenen kurallar
 
-Tarih: 2026-11-09. Veri sonu: Blok A 2026-09-30, Blok B 2026-05-31. Toplam deneme: **80** (DSR bu sayıyla hesaplandı).
+Tarih: 2026-12-09. Veri sonu: Blok A 2026-10-30, Blok B 2026-05-31. Toplam deneme: **80** (DSR bu sayıyla hesaplandı).
 
 Kurallar sonuçlardan ÖNCE yazıldı: `config/synthesis.yaml` (commit `c1566c0`). Ölçüt nakit değil, **endeksin kendisi** (ABD piyasası toplam getiri, 1x).
 
 ## Blok A — ABD piyasası, 1928 → bugün (günlük)
 
-Endeks (al-tut): yıllık **10.0%**, Sharpe 0.451, maks. düşüş -84.1%, $1000 → $12,020,589.
+Endeks (al-tut): yıllık **10.0%**, Sharpe 0.45, maks. düşüş -84.1%, $1000 → $11,929,222.
 
 C1–C7'nin hepsini geçen nokta: **0** / 68.
 
 | Aile | Seçilen ayar | Yıllık | Endeks farkı | Sharpe | Maks. düşüş | 2x maliyet yıllık | DSR | Plato | Sonuç |
 |---|---|---|---|---|---|---|---|---|---|
-| A0_const_lev | `L=1.5` | 11.5% | +1.6% | 0.427 | -94.7% | 10.8% | 0.345 | 0% | kaldı (C1,C2,C3,C4,C5,C7,C6) |
-| A1_trend_lev | `N=150,L=3.0` | 17.7% | +7.7% | 0.559 | -84.5% | 13.0% | 0.503 | 100% | kaldı (C2,C3,C7) |
-| A2_volman_lev | `target=0.25,Lmax=3.0` | 13.6% | +3.6% | 0.489 | -87.0% | 11.0% | 0.309 | 100% | kaldı (C2,C3,C7) |
-| A3_trend_volman | `N=250,target=0.25,Lmax=2.0` | 13.7% | +3.8% | 0.607 | -69.8% | 11.8% | 0.034 | 100% | kaldı (C2,C7) |
-| A4_mom_trend | `L=1.0,filter=sma200` | 13.1% | +3.1% | 0.586 | -44.9% | 11.1% | 0.007 | 100% | kaldı (C2,C3,C7) |
+| A0_const_lev | `L=1.5` | 11.5% | +1.5% | 0.426 | -94.7% | 10.8% | 0.353 | 0% | kaldı (C1,C2,C3,C4,C5,C7,C6) |
+| A1_trend_lev | `N=150,L=3.0` | 17.6% | +7.6% | 0.556 | -84.5% | 12.9% | 0.504 | 100% | kaldı (C2,C3,C7) |
+| A2_volman_lev | `target=0.25,Lmax=3.0` | 13.6% | +3.6% | 0.488 | -87.0% | 10.9% | 0.316 | 100% | kaldı (C2,C3,C7) |
+| A3_trend_volman | `N=250,target=0.25,Lmax=2.0` | 13.7% | +3.7% | 0.605 | -69.8% | 11.7% | 0.035 | 100% | kaldı (C2,C7) |
+| A4_mom_trend | `L=1.0,filter=sma200` | 12.9% | +2.9% | 0.577 | -44.8% | 11.0% | 0.006 | 100% | kaldı (C2,C3,C7) |
 
 Bir aile geçmediyse tabloda en çok kontrolü geçen ayarı gösterilir.
 
@@ -37,7 +37,7 @@ Geçme şartı: 3/4 kesimde ileri kayıt endeksin üstünde ve düşüş en çok
 | 1966-01-01 | → 1982-01-01 | 0 | `yok` | — | 6.6% | — | -48.2% | hayır |
 | 1982-01-01 | → 2000-01-01 | 0 | `yok` | — | 17.8% | — | -33.1% | hayır |
 | 2000-01-01 | → 2013-01-01 | 0 | `yok` | — | 2.1% | — | -54.6% | hayır |
-| 2013-01-01 | → 2026-09-30 | 0 | `yok` | — | 14.9% | — | -34.2% | hayır |
+| 2013-01-01 | → 2026-10-30 | 0 | `yok` | — | 14.7% | — | -34.2% | hayır |
 
 Aile bazında zaman makinesi: A0_const_lev kaldı, A1_trend_lev kaldı, A2_volman_lev kaldı, A3_trend_volman kaldı, A4_mom_trend kaldı
 
@@ -47,16 +47,16 @@ Endeks: yıllık 11.7%, Sharpe 0.618, maks. düşüş -50.2%. Geçen nokta: **0*
 
 | Ayar | Yıllık | Fark | Sharpe | Maks. düşüş | 2x maliyet | DSR | Plato | Sonuç |
 |---|---|---|---|---|---|---|---|---|
-| `B1_stack|k=0.25` | 14.3% | +2.6% | 0.779 | -46.7% | 13.6% | 0.556 | 100% | kaldı (C7) |
-| `B1_stack|k=0.5` | 16.8% | +5.1% | 0.905 | -43.0% | 15.4% | 0.556 | 100% | kaldı (C7) |
-| `B1_stack|k=0.75` | 19.3% | +7.6% | 0.987 | -39.3% | 17.2% | 0.557 | 100% | kaldı (C7) |
-| `B1_stack|k=1.0` | 21.7% | +10.1% | 1.031 | -35.5% | 18.9% | 0.557 | 100% | kaldı (C7) |
-| `B2_risk_balanced|target=0.12,Lmax=2.0` | 13.8% | +2.1% | 0.919 | -25.1% | 11.7% | 0.0 | 100% | kaldı (C2,C3,C7) |
+| `B1_stack|k=0.25` | 14.3% | +2.6% | 0.779 | -46.7% | 13.6% | 0.554 | 100% | kaldı (C7) |
+| `B1_stack|k=0.5` | 16.8% | +5.1% | 0.905 | -43.0% | 15.4% | 0.554 | 100% | kaldı (C7) |
+| `B1_stack|k=0.75` | 19.3% | +7.6% | 0.988 | -39.3% | 17.2% | 0.555 | 100% | kaldı (C7) |
+| `B1_stack|k=1.0` | 21.7% | +10.1% | 1.032 | -35.5% | 18.9% | 0.555 | 100% | kaldı (C7) |
+| `B2_risk_balanced|target=0.12,Lmax=2.0` | 13.8% | +2.1% | 0.92 | -25.1% | 11.7% | 0.0 | 100% | kaldı (C2,C3,C7) |
 | `B2_risk_balanced|target=0.12,Lmax=3.0` | 14.3% | +2.7% | 0.886 | -27.2% | 11.9% | 0.0 | 100% | kaldı (C2,C3,C7) |
-| `B2_risk_balanced|target=0.15,Lmax=2.0` | 14.4% | +2.8% | 0.927 | -25.2% | 12.2% | 0.0 | 100% | kaldı (C2,C3,C7) |
-| `B2_risk_balanced|target=0.15,Lmax=3.0` | 16.6% | +4.9% | 0.881 | -35.0% | 13.3% | 0.002 | 100% | kaldı (C2,C3,C7) |
+| `B2_risk_balanced|target=0.15,Lmax=2.0` | 14.5% | +2.8% | 0.927 | -25.2% | 12.2% | 0.0 | 100% | kaldı (C2,C3,C7) |
+| `B2_risk_balanced|target=0.15,Lmax=3.0` | 16.6% | +4.9% | 0.882 | -34.9% | 13.3% | 0.002 | 100% | kaldı (C2,C3,C7) |
 | `B2_risk_balanced|target=0.18,Lmax=2.0` | 14.5% | +2.9% | 0.928 | -25.2% | 12.2% | 0.0 | 100% | kaldı (C2,C3,C7) |
-| `B2_risk_balanced|target=0.18,Lmax=3.0` | 18.2% | +6.6% | 0.882 | -39.4% | 14.3% | 0.01 | 100% | kaldı (C2,C3,C7) |
+| `B2_risk_balanced|target=0.18,Lmax=3.0` | 18.2% | +6.6% | 0.882 | -39.3% | 14.3% | 0.01 | 100% | kaldı (C2,C3,C7) |
 
 Zaman makinesi (Blok B): **2/2 → GEÇTİ** (şart 2).
 
@@ -66,10 +66,10 @@ Kural değişmedi: bu satırlar KABUL DEĞİLDİR. C7 eşiği denemeler arası S
 
 | Ayar | Yıllık fark | DSR | Aktif t | Bonferroni eşiği geçer mi |
 |---|---|---|---|---|
-| `B1_stack|k=0.25` | +2.6% | 0.556 | 4.59 | evet |
-| `B1_stack|k=0.5` | +5.1% | 0.556 | 4.59 | evet |
-| `B1_stack|k=0.75` | +7.6% | 0.557 | 4.59 | evet |
-| `B1_stack|k=1.0` | +10.1% | 0.557 | 4.59 | evet |
+| `B1_stack|k=0.25` | +2.6% | 0.554 | 4.59 | evet |
+| `B1_stack|k=0.5` | +5.1% | 0.554 | 4.59 | evet |
+| `B1_stack|k=0.75` | +7.6% | 0.555 | 4.59 | evet |
+| `B1_stack|k=1.0` | +10.1% | 0.555 | 4.59 | evet |
 
 ## Blok C — gerçek enstrüman (SPY) ve kripto kolu
 
@@ -79,8 +79,8 @@ Kripto kolu (H054) çekirdek: `SPY al-tut`.
 
 | c | Yıllık | Sharpe | Maks. düşüş | Çekirdek yıllık | Çekirdek düşüş | Kabul |
 |---|---|---|---|---|---|---|
-| 0.1 | 16.9% | 0.816 | -32.4% | 14.6% | -33.7% | hayır |
-| 0.2 | 19.1% | 0.951 | -31.2% | 14.6% | -33.7% | hayır |
+| 0.1 | 16.4% | 0.789 | -32.0% | 14.0% | -33.7% | hayır |
+| 0.2 | 18.7% | 0.929 | -30.5% | 14.0% | -33.7% | hayır |
 
 ## İleri kayıt (kendini güncelleyen döngü)
 
@@ -89,8 +89,8 @@ Dondurma tarihi: 2026-10-24. Her aylık çalışma yeni ayları ekler. Bozulma =
 | Kayıt | Ay | İleri aktif getiri (toplam) | Bozuldu mu |
 |---|---|---|---|
 | `watch:B1_stack|k=0.75` | 0 | +0.0% | henüz erken |
-| `watch:C2_crypto|c=0.1` | 1 | -0.3% | henüz erken |
-| `watch:C2_crypto|c=0.2` | 1 | -0.5% | henüz erken |
+| `watch:C2_crypto|c=0.1` | 2 | -0.1% | henüz erken |
+| `watch:C2_crypto|c=0.2` | 2 | -0.2% | henüz erken |
 
 ## Zayıf yönler (her zaman)
 
