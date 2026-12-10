@@ -45,7 +45,7 @@ GIB = 1024**3
 SHA = re.compile(r'^[0-9a-f]{40}$')
 HASH = re.compile(r'^[0-9a-f]{64}$')
 SCHEMA = 'QS.strategy_evidence_library.v1'
-PANEL = re.compile(r'paper-panel-\d{12}-\d{4}-([0-9a-f]{64})\.json')
+PANEL = re.compile(r'paper-panel-\d{12}-\d{4}-([0-9a-f]{64})\.json(?:\.gz)?')
 EAR_BRANCH = 'research/v18-adaptive-evidence'
 EAR_MANIFEST = 'research_archive/v18/ledger/archive_manifest.json'
 EAR_TAG = 'v18-evidence-archive-v1'
@@ -163,6 +163,20 @@ def blob_locator(repo,ref,pin,path,row):
 def release_locator(repo,tag,asset,sha,kind):
     return {'kind':kind,'repo':repo,'tag':tag,'name':asset['name'],'bytes':asset['size'],
             'sha256':required_sha(sha),'url':f'https://github.com/{OWNER}/{repo}/releases/download/{tag}/{asset["name"]}'}
+
+
+class EaversePinnedAssetUnavailable(OSError):
+    """The selected immutable release asset is gone or no longer reachable."""
+
+
+def download_eaverse_pin(api, loc, path):
+    try:
+        api.download(loc['url'],path,loc['bytes'],sha=loc['sha256'])
+    except HTTPError as exc:
+        if exc.code not in (404,410):raise
+        # A supplied catalog names exact historical evidence. Never swap in a
+        # newer release behind its SHA. Rerun without the catalog for a fresh pin.
+        raise EaversePinnedAssetUnavailable(str(exc.code)) from exc
 
 
 def forecast(points, threshold):
@@ -691,7 +705,7 @@ def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900,archive=Fal
                     query_guardian_archive(api,loc,search,status,tmp,started+seconds,deep or bool(archive_id));continue
                 if loc['kind']=='eaverse_checkpoint':
                     if not deep:status['status']='DEEP_QUERY_REQUIRED';continue
-                    archive=tmp/('checkpoint.sqlite.'+loc['name'].rsplit('.',1)[1]);api.download(loc['url'],archive,loc['bytes'],sha=loc['sha256'])
+                    archive=tmp/('checkpoint.sqlite.'+loc['name'].rsplit('.',1)[1]);download_eaverse_pin(api,loc,archive)
                     db=tmp/'source.sqlite';ev.expand_verified(archive,db,loc['sha256'])
                     status['records_scanned']=query_eaverse_db(db,loc,search,api,tmp,asset=asset)
                     continue
@@ -700,6 +714,7 @@ def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900,archive=Fal
                 if loc['kind']=='git_blob':
                     rawsha=api.download(loc['download'],path,loc['bytes'],blob=loc['git_blob_sha1'])
                     loc={**loc,'sha256':rawsha}
+                elif loc['kind']=='eaverse_panel':download_eaverse_pin(api,loc,path)
                 else:api.download(loc['url'],path,loc['bytes'],sha=loc['sha256'])
                 if loc.get('path')==EAR_MANIFEST and deep:
                     man=json.loads(path.read_bytes());count=0
@@ -715,6 +730,9 @@ def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900,archive=Fal
                 for ptr,row in document_records(path,loc.get('path',loc.get('name','source.json'))):
                     search.add(row,ptr,loc);status['records_scanned']+=1
                     if time.monotonic()-started>seconds:status['status']='PARTIAL_QUERY_TIME_BUDGET';break
+        except EaversePinnedAssetUnavailable as exc:
+            status.update(status='EAVERSE_PINNED_ASSET_GONE_OR_UNAVAILABLE',http_code=int(str(exc)),
+                          recovery='Refresh the catalog or search without --catalog for current evidence; historical pin was not changed.')
         except (OSError,ValueError,KeyError,TypeError,sqlite3.Error,OverflowError,EOFError,zipfile.BadZipFile) as exc:
             status.update(status='SOURCE_READ_FAILED_OR_INCOMPLETE',error=type(exc).__name__+': '+str(exc)[:160])
     return search.report()
