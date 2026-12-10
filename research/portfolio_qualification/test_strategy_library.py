@@ -186,4 +186,64 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(L.classification({'metrics':{'net':.2,'net_return':-.1}},loc),'SOURCE_MIXED_METRICS_REVIEW_ONLY')
 
 
+
+class EaverseReleaseSelectionTests(unittest.TestCase):
+    def panel(self, seq, raw, suffix):
+        name=f'paper-panel-{seq:012d}-0001-{hashlib.sha256(raw).hexdigest()}{suffix}'
+        return {'name': name, 'size': len(raw), 'state': 'uploaded'}
+
+    def test_select_latest_valid_panel_mixed_formats_and_query(self):
+        old=L.canonical({'id':'old'})
+        new=gzip.compress(L.canonical({'id':'current'}),mtime=0)
+        legacy=self.panel(98,old,'.json')
+        compressed=self.panel(99,new,'.json.gz')
+        unavailable={**self.panel(100,new,'.json.gz'),'state':'new'}
+        unrelated=self.panel(101,new,'.json.gz.bak')
+        full={'name':'state-00000000000000000103-'+'a'*64+'.sqlite.zst','size':7,'state':'uploaded'}
+        delta={'name':'state-delta-00000000000000000104-'+'b'*64+'.sqlite.zst','size':6,'state':'uploaded'}
+        class Fake(FakeDownload):
+            def api(self,path):
+                if path.endswith('/eaverse'):return {'private':False,'visibility':'public','default_branch':'main'}
+                if path.endswith('/releases/tags/research-state-v1'):return {'assets':[delta,unrelated,unavailable,compressed,legacy,full]}
+                if '/commits/' in path:return {'sha':'f'*40}
+                if '/git/trees/' in path:return {'tree':[]}
+                raise OSError('optional evidence unavailable')
+        api=Fake()
+        cat=L.catalog(api,only='eaverse')
+        selected={x['kind']:x for x in cat['sources']}
+        self.assertEqual(selected['eaverse_checkpoint']['name'],full['name'])
+        self.assertEqual(selected['eaverse_panel']['name'],compressed['name'])
+        api.assets[selected['eaverse_panel']['url']]=new
+        r=L.scan(api,cat,L.Search(identity='current'),'eaverse')
+        self.assertEqual(r['matching_records'],1)
+        self.assertEqual(r['records'][0]['source']['sha256'],hashlib.sha256(new).hexdigest())
+        self.assertFalse(r['trade_authorized'])
+        api.assets[selected['eaverse_panel']['url']]=bytes(len(new))
+        corrupt=L.scan(api,cat,L.Search(identity='current'),'eaverse')
+        self.assertEqual(corrupt['matching_records'],0)
+        self.assertIn('SOURCE_CONTENT_HASH_MISMATCH',corrupt['sources_checked'][-1]['error'])
+        legacy_loc=L.release_locator('eaverse','research-state-v1',legacy,hashlib.sha256(old).hexdigest(),'eaverse_panel')
+        api.assets[legacy_loc['url']]=old
+        self.assertEqual(L.scan(api,{'sources':[legacy_loc]},L.Search(identity='old'),'eaverse')['matching_records'],1)
+
+    def test_expired_catalog_pins_never_re_resolve_or_substitute(self):
+        from urllib.error import HTTPError
+        a=self.panel(98,b'old','.json')
+        panel=L.release_locator('eaverse','research-state-v1',a,hashlib.sha256(b'old').hexdigest(),'eaverse_panel')
+        sy={'name':'state-00000000000000000100-'+'a'*64+'.sqlite.zst','size':7}
+        full=L.release_locator('eaverse','research-state-v1',sy,'a'*64,'eaverse_checkpoint')
+        class Expired:
+            seen=[]
+            def api(self,path):raise AssertionError('must not fetch any replacement metadata')
+            def download(self,url,path,size,sha=None):
+                self.seen.append(url)
+                raise HTTPError(url,404 if url==full['url'] else 410,'Gone',None,None)
+        api=Expired()
+        r=L.scan(api,{'sources':[panel,full]},L.Search(),'eaverse',deep=True)
+        self.assertEqual(api.seen,[full['url'],panel['url']])
+        self.assertEqual(r['matching_records'],0)
+        self.assertEqual([x['http_code'] for x in r['sources_checked']],[404,410])
+        self.assertTrue(all(x['status']=='EAVERSE_PINNED_ASSET_GONE_OR_UNAVAILABLE' for x in r['sources_checked']))
+        self.assertEqual([x['source'] for x in r['sources_checked']],[full,panel])
+
 if __name__=='__main__':unittest.main()
