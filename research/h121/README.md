@@ -23,7 +23,11 @@ alerts; only later **new** outages, missing candles, meaningful stale bars
 permission revocation or a 15% drawdown threshold crossing trigger messages.
 All alerts are explicitly PAPER diagnostics, never alpha ACCEPT.
 
-H121 runs every six hours with immutable source SHAs. A separate dedicated
+H121 checks the source repository lifecycle every six hours. Active sources are
+read by immutable SHA. If GitHub reports that H054 is archived, the workflow
+records `ARCHIVED_RETIRED` in Actions and skips observation, evidence publication
+and notifications; an unverifiable lifecycle also cannot trigger the observer.
+Previously published H121 evidence and notification receipts remain unchanged. A separate dedicated
 Superlab branch research/h121-h054-evidence owns the observation journal,
 manifest, latest report and acknowledged Telegram (or Issue) receipts.
 No change to any Quant Superlab central ACCEPT gate, H119/H120, bot signal,

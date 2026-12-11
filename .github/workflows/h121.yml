@@ -6,7 +6,7 @@ on:
       - 'research/bridge_guard.py'
       - '.github/workflows/h121.yml'
   push:
-    branches: [main]
+    branches: [main, 'fix/**']
     paths:
       - 'research/h121/**'
       - 'research/bridge_guard.py'
@@ -24,6 +24,8 @@ jobs:
   contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      source_status: ${{ steps.lifecycle.outputs.status }}
     steps:
       - uses: actions/checkout@v4
       - name: Start bounded resource telemetry
@@ -37,6 +39,12 @@ jobs:
           set -euo pipefail
           python -m unittest discover -s research/h121 -p 'test_*.py' -v
           python -m compileall -q research/h121 research/bridge_guard.py
+      - name: Check H054 repository lifecycle before observing
+        id: lifecycle
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m research.h121.lifecycle
       - name: Report runner capacity
         if: always()
         continue-on-error: true
@@ -65,7 +73,7 @@ jobs:
           probe="$RUNNER_TEMP/repo-resource-$GITHUB_RUN_ID-$GITHUB_JOB/probe.py"
           if test -f "$probe"; then python3 "$probe" finish; else echo "::warning::Resource telemetry unavailable"; fi
   source_observer:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.contracts.outputs.source_status == 'ACTIVE'
     needs: contracts
     runs-on: ubuntu-latest
     timeout-minutes: 15
