@@ -129,6 +129,40 @@ jobs:
           assert any(x['source']['path'].endswith('.json.gz') and x['status']=='READ' for x in r['sources_checked'])
           assert not r['trade_authorized']
           PYCODE
+      - name: Verify native scanner checkpoint and receipt hashes (read only)
+        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/fix/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import hashlib,json,os,tempfile
+          from pathlib import Path
+          from research.portfolio_qualification import strategy_library as L
+          from research.portfolio_qualification.library_scope import SCANNERS
+          api=L.GitHub(os.getenv('GH_TOKEN'))
+          for repo in SCANNERS:
+              cat=L.catalog(api,only=repo)
+              rows={s['path']:s for s in cat['sources'] if s.get('kind')=='git_blob' and s.get('ref')=='fsi-state'}
+              assert {'latest.json','checkpoint.json'} <= rows.keys()
+              assert 'state.json' not in rows
+              with tempfile.TemporaryDirectory() as tmp:
+                  root=Path(tmp)
+                  def read(path):
+                      loc=rows[path];dest=root/path.replace('/','_')
+                      api.download(loc['download'],dest,loc['bytes'],blob=loc['git_blob_sha1'])
+                      raw=dest.read_bytes()
+                      return json.loads(raw),len(raw),hashlib.sha256(raw).hexdigest()
+                  checkpoint,_,_=read('checkpoint.json')
+                  assert checkpoint['schema']=='fsi.checkpoint.v1'
+                  latest,n,sha=read('latest.json')
+                  assert checkpoint['latest']=={'bytes':n,'sha256':sha}
+                  assert latest['research_only'] is True and latest['trade_authorized'] is False
+                  receipt_path=checkpoint['receipt']['path']
+                  assert receipt_path.startswith('receipts/') and receipt_path in rows
+                  _,n,sha=read(receipt_path)
+                  assert checkpoint['receipt']['file']=={'bytes':n,'sha256':sha}
+                  print('VERIFIED_SCANNER_CHECKPOINT_AND_RECEIPT',repo,rows['latest.json']['commit'],receipt_path,sha)
+          PY
   refresh-index:
     needs: tests
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.action == 'index')
