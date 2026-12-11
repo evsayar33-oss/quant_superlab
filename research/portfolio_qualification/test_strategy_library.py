@@ -119,10 +119,28 @@ class LibraryTests(unittest.TestCase):
                 if '/git/trees/' in path:return {'tree':[{'type':'blob','path':'decisions/registry.json','sha':'b'*40,'size':15}]}
                 raise OSError('missing')
             def assertNotPrivate(self,path):assert 'us_f1_bot' not in path
-        a=L.catalog(Fake());self.assertEqual(len(a['projects']),12)
+        a=L.catalog(Fake());self.assertEqual(len(a['projects']),14)
         self.assertEqual([x['status'] for x in a['projects'] if x['repo']=='us_f1_bot'],['PRIVATE_LOCAL_QUERY_ONLY'])
         self.assertEqual({s['commit'] for s in a['sources']},{'a'*40});self.assertTrue(any(x['errors'] for x in a['projects']))
 
+
+
+    def test_scanner_library_sources_are_not_native_mesh(self):
+        for repo in ('bist_scanner','US_SCANNER'):
+            self.assertNotIn(repo,L.NATIVE_SOURCES)
+            self.assertEqual({p for _,_,p,_ in L.LIBRARY_SOURCES[repo]}, {'latest.json','checkpoint.json'})
+            self.assertEqual(L.EXTRA[repo],{'fsi-state':('receipts/',)})
+            class Fake:
+                def api(self,path):
+                    if path.endswith('/'+repo):return {'private':False,'visibility':'public','default_branch':'main'}
+                    if '/commits/' in path:return {'sha':'a'*40}
+                    if '/git/trees/' in path:return {'tree':[{'type':'blob','path':p,'sha':'b'*40,'size':15}
+                        for p in ('latest.json','checkpoint.json','receipts/2026-12/1-1.json','state.json')]}
+                    raise OSError('missing')
+            result=L.catalog(Fake(),only=repo)
+            self.assertEqual({x['path'] for x in result['sources']},
+                             {'latest.json','checkpoint.json','receipts/2026-12/1-1.json'})
+            self.assertFalse(result['trade_authorized'])
 
     def test_temel_islem_library_only_catalog_and_gzip_query(self):
         repo='temel_islem'
