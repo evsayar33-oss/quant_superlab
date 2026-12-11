@@ -1,0 +1,18 @@
+name: Evidence lifecycle policy (read only)
+on:
+  push:
+    branches: [main, 'fix/guardian-*']
+    paths: ['scripts/evidence_lifecycle.py', 'scripts/test_evidence_lifecycle.py', '.github/workflows/evidence_lifecycle.yml', 'docs/EVIDENCE_LIFECYCLE.md']
+  pull_request:
+    paths: ['scripts/evidence_lifecycle.py', 'scripts/test_evidence_lifecycle.py', '.github/workflows/evidence_lifecycle.yml', 'docs/EVIDENCE_LIFECYCLE.md']
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test_evidence_lifecycle.py
