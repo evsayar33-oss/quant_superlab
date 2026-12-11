@@ -35,14 +35,26 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(result([item("x","anything")])["x"]["action"],"KEEP")
 
     def test_age_tiers_and_required_summary(self):
-        p={"terminal_verified":True,"negative_index_sha256":H,"summary_independently_verified":True,
+        p={"terminal_verified":True,"negative_index_id":"negative-index","negative_index_sha256":H,"summary_independently_verified":True,
            "retention_reviewed":True,"holdout_and_research_dependence_clear":True}
-        rows=[item(str(age),"terminal_negative",age=age,proof=p) for age in [29,30,89,90,179,180]]
+        rows=[item(str(age),"terminal_negative",age=age,proof=p) for age in [29,30,89,90,179,180]]+[item("negative-index","audit")]
         self.assertEqual([result(rows)[str(x)]["action"] for x in [29,30,89,90,179,180]],
                          ["KEEP","LOSSLESS_COMPRESSION_REVIEW","LOSSLESS_COMPRESSION_REVIEW",
                           "COMPACT_SUMMARY_REVIEW","COMPACT_SUMMARY_REVIEW","MINIMAL_MEMORY_REVIEW"])
         self.assertEqual(result([item("x","terminal_negative",proof={"terminal_verified":True})])["x"]["action"],
                          "LOSSLESS_COMPRESSION_REVIEW")
+
+    def test_negative_summary_requires_real_protected_index(self):
+        p={"terminal_verified":True,"negative_index_id":"index","negative_index_sha256":H,
+           "summary_independently_verified":True,"retention_reviewed":True,
+           "holdout_and_research_dependence_clear":True}
+        rows=[item("negative","terminal_negative",proof=p)]
+        self.assertEqual(result(rows)["negative"]["action"],"LOSSLESS_COMPRESSION_REVIEW")
+        rows.append(item("index","audit"))
+        rows[1]["sha256"]="b"*64
+        self.assertEqual(result(rows)["negative"]["action"],"LOSSLESS_COMPRESSION_REVIEW")
+        rows[1]["sha256"]=H
+        self.assertEqual(result(rows)["negative"]["action"],"MINIMAL_MEMORY_REVIEW")
 
     def test_duplicate_needs_protected_survivor_and_exact_hash(self):
         p={"survivor_id":"source","cold_restore_verified":True,"retention_reviewed":True}

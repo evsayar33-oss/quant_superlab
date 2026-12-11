@@ -92,7 +92,11 @@ def plan(inventory, now):
                 reason = "recent_terminal_evidence"
             elif age < 90:
                 action, reason = "LOSSLESS_COMPRESSION_REVIEW", "closed_negative_30d"
-            elif not (digest_ok(proof.get("negative_index_sha256"))
+            elif not (proof.get("negative_index_id") in protected
+                      and proof.get("negative_index_id") != i
+                      and by_id[proof["negative_index_id"]].get("kind") in {"audit", "consumer_receipt"}
+                      and digest_ok(proof.get("negative_index_sha256"))
+                      and by_id[proof["negative_index_id"]].get("sha256") == proof["negative_index_sha256"]
                       and proof.get("summary_independently_verified") is True
                       and proof.get("retention_reviewed") is True
                       and proof.get("holdout_and_research_dependence_clear") is True):
