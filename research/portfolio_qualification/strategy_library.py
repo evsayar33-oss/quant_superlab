@@ -32,6 +32,7 @@ from urllib.request import Request, urlopen
 
 from . import eaverse_coverage as ev
 from .mesh import NATIVE_SOURCES
+from .library_scope import SCANNERS, retired_snapshot
 
 OWNER = 'evsayar33-oss'
 # Library-only source: no native mesh import, decision propagation or acceptance.
@@ -39,6 +40,8 @@ LIBRARY_SOURCES = {**NATIVE_SOURCES, 'temel_islem': (
     ('forward_coverage', 'research/forward-evidence', 'coverage/latest.json', True),
     ('prospective', 'research/forward-evidence', 'research_reviews/prospective/latest.json', True),
 )}
+LIBRARY_SOURCES.update({repo: (('latest', 'fsi-state', 'latest.json', True),
+                               ('checkpoint', 'fsi-state', 'checkpoint.json', True)) for repo in SCANNERS})
 PRIVATE = {'us_f1_bot'}  # never probe/export this repository in a public job
 MIB = 1024**2
 GIB = 1024**3
@@ -72,6 +75,7 @@ EXTRA = {
     'federal-incentive-radar': {'data': ('h083_',)},
     'tier1_quant_terminal': {'reports': ('validation_reports/',),'state': ('challenger_report.json',)},
 }
+EXTRA.update({repo: {'fsi-state': ('receipts/',)} for repo in SCANNERS})
 # Do not index raw historical candles, cache, live order state beyond the
 # existing source-native contracts, or binary model blobs.
 EXT = ('.json', '.jsonl', '.csv', '.md', '.yaml')
@@ -250,6 +254,12 @@ def catalog(api, previous=None, only='all', include_guardian=False):
         projects.append(project)
         if repo in PRIVATE:
             project['status']='PRIVATE_LOCAL_QUERY_ONLY';continue
+        historical=retired_snapshot(repo,previous)
+        if historical is not None:
+            pins,history=historical
+            sources.extend(pins);new_series.update(history)
+            project['status']='HISTORICAL_PINS_ONLY' if pins else 'HISTORICAL_PINS_UNAVAILABLE'
+            continue
         try:
             info=api.api(repository_api(repo))
             if info.get('private') is not False or info.get('visibility')!='public':

@@ -8,11 +8,15 @@ on:
       - '.github/workflows/strategy_evidence_library.yml'
       - 'research/portfolio_qualification/strategy_library.py'
       - 'research/portfolio_qualification/test_strategy_library.py'
+      - 'research/portfolio_qualification/library_scope.py'
+      - 'research/portfolio_qualification/test_library_scope.py'
   pull_request:
     paths:
       - '.github/workflows/strategy_evidence_library.yml'
       - 'research/portfolio_qualification/strategy_library.py'
       - 'research/portfolio_qualification/test_strategy_library.py'
+      - 'research/portfolio_qualification/library_scope.py'
+      - 'research/portfolio_qualification/test_library_scope.py'
   workflow_dispatch:
     inputs:
       action:
@@ -23,7 +27,7 @@ on:
       repo:
         description: Public source repository or all (private US F1 uses local query)
         type: choice
-        options: [all, eaverse, early_accumulation_radar, quant_superlab, temel_eaverse, global_capital_radar, federal-incentive-radar, tier1_quant_terminal, bist_orderflow_quant, h054_spot_bot, islem_onerisi_alarmi, temel_islem]
+        options: [all, eaverse, early_accumulation_radar, quant_superlab, temel_eaverse, global_capital_radar, federal-incentive-radar, tier1_quant_terminal, bist_orderflow_quant, h054_spot_bot, islem_onerisi_alarmi, temel_islem, bist_scanner, US_SCANNER]
         default: all
       query:
         description: Space-separated asset, method, direction or evidence terms
@@ -69,7 +73,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest research.portfolio_qualification.test_strategy_library -v
+      - run: python -m unittest research.portfolio_qualification.test_strategy_library research.portfolio_qualification.test_library_scope -v
       - name: Real archived strategy retrieval (branch and PR, no writes)
         if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/fix/')
         env:
@@ -125,6 +129,40 @@ jobs:
           assert any(x['source']['path'].endswith('.json.gz') and x['status']=='READ' for x in r['sources_checked'])
           assert not r['trade_authorized']
           PYCODE
+      - name: Verify native scanner checkpoint and receipt hashes (read only)
+        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/fix/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import hashlib,json,os,tempfile
+          from pathlib import Path
+          from research.portfolio_qualification import strategy_library as L
+          from research.portfolio_qualification.library_scope import SCANNERS
+          api=L.GitHub(os.getenv('GH_TOKEN'))
+          for repo in SCANNERS:
+              cat=L.catalog(api,only=repo)
+              rows={s['path']:s for s in cat['sources'] if s.get('kind')=='git_blob' and s.get('ref')=='fsi-state'}
+              assert {'latest.json','checkpoint.json'} <= rows.keys()
+              assert 'state.json' not in rows
+              with tempfile.TemporaryDirectory() as tmp:
+                  root=Path(tmp)
+                  def read(path):
+                      loc=rows[path];dest=root/path.replace('/','_')
+                      api.download(loc['download'],dest,loc['bytes'],blob=loc['git_blob_sha1'])
+                      raw=dest.read_bytes()
+                      return json.loads(raw),len(raw),hashlib.sha256(raw).hexdigest()
+                  checkpoint,_,_=read('checkpoint.json')
+                  assert checkpoint['schema']=='fsi.checkpoint.v1'
+                  latest,n,sha=read('latest.json')
+                  assert checkpoint['latest']=={'bytes':n,'sha256':sha}
+                  assert latest['research_only'] is True and latest['trade_authorized'] is False
+                  receipt_path=checkpoint['receipt']['path']
+                  assert receipt_path.startswith('receipts/') and receipt_path in rows
+                  _,n,sha=read(receipt_path)
+                  assert checkpoint['receipt']['file']=={'bytes':n,'sha256':sha}
+                  print('VERIFIED_SCANNER_CHECKPOINT_AND_RECEIPT',repo,rows['latest.json']['commit'],receipt_path,sha)
+          PY
   refresh-index:
     needs: tests
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (github.event_name != 'workflow_dispatch' || inputs.action == 'index')
@@ -158,11 +196,11 @@ jobs:
           python - "$P.next" <<'PY'
           import json,sys,pathlib
           p=pathlib.Path(sys.argv[1]);r=json.loads(p.read_bytes())
-          assert len(r['projects'])==12 and not r['private_research_included'] and not r['trade_authorized']
-          from research.portfolio_qualification.strategy_library import load_index
+          assert not r['private_research_included'] and not r['trade_authorized']
+          from research.portfolio_qualification.strategy_library import load_index, LIBRARY_SOURCES, PRIVATE
+          from research.portfolio_qualification.library_scope import verify_active_index
           expanded=load_index(p)
-          assert all(x['repo']!='us_f1_bot' for x in expanded['sources'])
-          assert len({x['repo'] for x in expanded['sources']})==11, 'incomplete public index; preserve prior verified catalog'
+          verify_active_index(expanded,LIBRARY_SOURCES,PRIVATE)
           assert p.stat().st_size<=2*1024*1024, 'index requires partitioning before exceeding bounded size'
           PY
           mv "$P.next" "$P"
