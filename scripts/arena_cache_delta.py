@@ -26,9 +26,10 @@ MAX_TAR = MAX_RAW + 64 * MIB
 MAX_SECONDS = 45
 
 
-def archive(root, dest):
+def archive(root, dest, *, expected=None):
     root, dest = Path(root), Path(dest)
-    expected = fingerprint(root)
+    if expected is None:
+        expected = fingerprint(root)
     nfiles, total = 0, 0
     with tarfile.open(dest, 'w', format=tarfile.PAX_FORMAT) as tar:
         for path in sorted(root.rglob('*')):
