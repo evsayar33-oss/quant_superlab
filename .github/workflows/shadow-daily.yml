@@ -1,0 +1,41 @@
+name: NY Daily Prospective Research
+on:
+  schedule:
+    - cron: '17,47 22 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ny-daily-research-ledger
+  cancel-in-progress: false
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt 'exchange-calendars>=4.8,<5'
+      - run: python -m lab.shadow_daily
+      - name: Publish only the append-only research receipt
+        run: |
+          set -euo pipefail
+          git config user.name "quant-lab-bot"
+          git config user.email "actions@users.noreply.github.com"
+          if ! test -f research/shadow_daily/ledger.json; then exit 0; fi
+          git add research/shadow_daily/ledger.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Capture prospective NY research session"
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git rebase origin/main
+            if git push origin HEAD:main; then exit 0; fi
+            sleep "$((attempt * 3))"
+          done
+          exit 1
