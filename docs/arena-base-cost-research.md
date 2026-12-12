@@ -1,0 +1,5 @@
+# Arena: separate 1× cost research review
+
+The native S1–S7 selection, frozen exits, strategy specification, ranking, tiers, roster, switcher gate, and paper/trade permissions are unchanged. During the monthly screen, candidates that were actually blocked at S3 can separately finish the remaining baseline quality checks; their 2× loss remains visible and no native candidate is rescued. The baseline uses the existing 1× simulation, with the original canonical exit/rule and delay/minimum-observation gates. Extra delayed replays are capped at 64; candidates that exceed the cap remain explicitly unmeasured.
+
+The screen's selection and evaluation use the same historical data. These reviews identify **discovery leads**, not independent OOS validation or a live test. The next step is a separate immutable prospective execution/settlement protocol for Arena assets and their canonical exits. The existing switcher still requires native stress resilience; its new nested research field separately reports positive 1× net, comparable window Sharpe, and drawdown checks. No registration, roster write, broker order, or promotions are performed by this new review.

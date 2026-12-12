@@ -161,7 +161,16 @@ def evaluate(R, reg, expo, asset_of, alive, ppy, cost, cfg: dict, windows: list,
         checks["positive_at_cost_stress"] = bool((1 + rs).prod() > 1)
     checks["max_dd_ok"] = metrics.max_drawdown(r) >= gate.get("max_dd_floor", -0.45)
     share_pos = float(np.mean([x["sharpe"] > 0 for x in rows])) if rows else 0.0
-    return {"default": d, "grid": rows, "grid_share_positive": round(share_pos, 3),
+    base_net = float((1 + r).prod() - 1) if len(r) else float("nan")
+    base_positive = np.isfinite(base_net) and base_net > 0
+    paired = bool(win) and all(np.isfinite(s) and np.isfinite(e) and s > e for s, e in win.values())
+    review = {"policy": "ARENA_SWITCHER_BASE_COST_DISCOVERY_V1", "trade_authorized": False,
+              "base_net": base_net if np.isfinite(base_net) else None,
+              "base_beats_equal_weight": bool(paired), "independent_oos_verified": False,
+              "stress_pass": checks.get("positive_at_cost_stress"),
+              "status": ("BASE_COST_DISCOVERY_LEAD_NEEDS_INDEPENDENT_OOS"
+                         if base_positive and paired and checks["max_dd_ok"] else "BASE_RESEARCH_GATE_FAILED")}
+    return {"default": d, "grid": rows, "grid_share_positive": round(share_pos, 3), "research_cost_review": review,
             "checks": checks, "backtest_pass": bool(checks) and all(checks.values()),
             "windows": {k: {"sharpe": round(s, 3), "ew_sharpe": round(e, 3)} for k, (s, e) in win.items()},
             "returns": r, "equal_weight": ew}
