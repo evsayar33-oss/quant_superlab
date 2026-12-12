@@ -74,3 +74,13 @@ def test_next_open_trade_and_later_return_paired_at_both_costs():
     assert scores["strategy"]["2x"] == pytest.approx(.009)
     assert scores["control"]["1x"] == pytest.approx(-.0005)
     assert scores["control"]["2x"] == pytest.approx(-.001)
+
+def test_exact_nyse_calendar_includes_prior_and_real_month_end():
+    import exchange_calendars as ec
+    cal = ec.get_calendar("XNYS")
+    assert sd.exact_grid(cal, "2026-12-14", "2026-12-11", 1).tolist() == [
+        pd.Timestamp("2026-12-11"), pd.Timestamp("2026-12-14")]
+    long = sd.exact_grid(cal, "2026-12-31", "2026-12-30", 252)
+    assert len(long) == 253
+    assert cal.next_session(pd.Timestamp("2026-12-30")).month == 12
+    assert cal.next_session(pd.Timestamp("2026-12-31")).month == 1

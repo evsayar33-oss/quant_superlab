@@ -133,6 +133,16 @@ def opening_marks(target, previous, opens, prior_opens, dividends, unit_cost):
     return marks, held, pending
 
 
+def exact_grid(cal, session, prior_session, lookback):
+    end = pd.Timestamp(session)
+    sessions = cal.sessions_in_range(end - pd.Timedelta(days=800), end)
+    index = pd.DatetimeIndex(sessions[-(lookback + 1):]).tz_localize(None)
+    if (len(index) != lookback + 1 or index[-1] != end
+            or index[-2] != pd.Timestamp(prior_session)):
+        raise ValueError("NYSE calendar window is incomplete")
+    return index
+
+
 def read_exact(manifest, session, prior_session, month_end, previous):
     import yfinance as yf
     import exchange_calendars as ec
@@ -140,8 +150,7 @@ def read_exact(manifest, session, prior_session, month_end, previous):
     symbols = manifest["symbols"]
     cal = ec.get_calendar("XNYS")
     lookback = manifest["params"]["lookback"] if month_end else 1
-    sessions = cal.sessions_window(pd.Timestamp(session), -lookback)
-    index = pd.DatetimeIndex(sessions).tz_localize(None)
+    index = exact_grid(cal, session, prior_session, lookback)
     frame = yf.download(symbols, start=str(index[0].date()),
                         end=str((index[-1] + pd.Timedelta(days=1)).date()), interval="1d",
                         auto_adjust=False, actions=True, threads=False, group_by="ticker",
