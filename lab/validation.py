@@ -120,6 +120,10 @@ def to_usd(r: pd.Series, fx: pd.Series | None) -> pd.Series:
 
 
 def verdict(rep: dict) -> tuple[str, list[str]]:
+    return _verdict(rep, research_only=False)
+
+
+def _verdict(rep: dict, *, research_only: bool) -> tuple[str, list[str]]:
     o, why = rep["oos"], []
     ok = True
 
@@ -150,8 +154,15 @@ def verdict(rep: dict) -> tuple[str, list[str]]:
     ys = list(rep["yearly_sharpe"].values())
     frac = (sum(v > 0 for v in ys) / len(ys)) if ys else 0
     check(frac >= g["min_pos_year_frac"], f"only {frac:.0%} of OOS years positive")
-    check(rep["stress_2x_cost"]["sharpe"] > rep["benchmark"].get("sharpe", 0),
-          "with 2x costs it does not beat the equal-weight benchmark")
+    if research_only:
+        base_sr = o.get("sharpe")
+        benchmark_sr = rep["benchmark"].get("sharpe")
+        check(base_sr is not None and benchmark_sr is not None and np.isfinite(base_sr)
+              and np.isfinite(benchmark_sr) and base_sr > benchmark_sr,
+              "with base costs it does not beat the equal-weight benchmark")
+    else:
+        check(rep["stress_2x_cost"]["sharpe"] > rep["benchmark"].get("sharpe", 0),
+              "with 2x costs it does not beat the equal-weight benchmark")
     if rep["n_trials"] > 1:
         check(rep["pbo"] is not None and rep["pbo"] <= g["max_pbo"],
               f"PBO missing or > {g['max_pbo']} for multiple trials")
@@ -177,6 +188,26 @@ def verdict(rep: dict) -> tuple[str, list[str]]:
         return "WATCH", why + ["INSUFFICIENT_OOS_HISTORY_NO_FOLDS"]
     soft = main_sr > 0 and rep["dsr"] >= 0.5 and o["years"] >= 1
     return ("WATCH" if soft else "REJECT"), why
+
+
+def research_cost_review(rep: dict) -> dict:
+    """A forward-research assessment; never a registry/portfolio authorization."""
+    result, reasons = _verdict(rep, research_only=True)
+    stress = rep.get("stress_2x_cost", {}).get("sharpe")
+    control = rep.get("benchmark", {}).get("sharpe")
+    observed = (rep.get("oos_selection_provenance", {}).get("independent_fold_count", 0) > 0
+                and rep.get("oos", {}).get("years", 0) > 0 and stress is not None and control is not None
+                and np.isfinite(stress) and np.isfinite(control))
+    return {
+        "policy": "BASE_COST_RESEARCH_V1",
+        "status": "FORWARD_RESEARCH_CANDIDATE" if result == "ACCEPT" else result,
+        "reasons": ["base-cost and non-cost research checks passed"] if result == "ACCEPT" else reasons,
+        "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+        "stress_2x_status": ("ABOVE_BASE_COST_BENCHMARK" if stress > control else "AT_OR_BELOW_BASE_COST_BENCHMARK")
+        if observed else "INSUFFICIENT_EVIDENCE",
+        "stress_is_research_veto": False,
+        "trade_authorized": False,
+    }
 
 
 def validate(spec: dict, p: Panel, costs: Costs, train_years: float = 3.0, test_months: int = 6,
@@ -330,6 +361,7 @@ def validate(spec: dict, p: Panel, costs: Costs, train_years: float = 3.0, test_
         except Exception as e:  # noqa: BLE001 - a diagnostic must never break a validation
             rep["protection"] = {"error": str(e)}
     rep["verdict"], rep["reasons"] = verdict(rep)
+    rep["research_cost_review"] = research_cost_review(rep)
     rep["targets"] = cand.targets(p, final_v)
     rep["_oos_returns"] = oos
     rep["_bench_oos"] = b_oos

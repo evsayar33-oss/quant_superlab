@@ -129,6 +129,11 @@ def report_md(hid: str, spec: dict, rep: dict, charts: dict) -> str:
           f"- Sharpe with 2× costs: {rep['stress_2x_cost']['sharpe']} · Walk-forward efficiency: {rep['wf_efficiency']}",
           f"- Bootstrap: {rep['bootstrap']}",
           f"- Yearly OOS Sharpe: {rep['yearly_sharpe']}"]
+    if rep.get("research_cost_review"):
+        review = rep["research_cost_review"]
+        L += [f"- Base-cost research (no allocation permission): **{review['status']}**",
+              f"- 2× cost pressure (research diagnostic): **{review['stress_2x_status']}**",
+              "- Base costs are modelled; these are not measured live fills."]
     if rep.get("oos_usd"):
         u = rep["oos_usd"]
         L.append(f"- In USD: CAGR {u['cagr']} · Sharpe {u['sharpe']} · excess-rf Sharpe {u['sharpe_excess_rf']} · MaxDD {u['max_dd']}")

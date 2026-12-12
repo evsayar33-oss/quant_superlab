@@ -41,6 +41,7 @@ def record(hid: str, meta: dict, report: dict, targets: dict, oos_csv: str | Non
         "verdict": report["verdict"],
         "previous_verdict": prev,
         "reasons": report["reasons"],
+        "research_cost_review": report.get("research_cost_review"),
         "strategy": meta.get("strategy") or meta.get("rule"),
         "kind": report["kind"],
         "universe": meta["universe"],

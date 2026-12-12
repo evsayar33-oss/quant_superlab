@@ -297,3 +297,25 @@ def test_chronological_fragility_detects_concentrated_gain():
     assert out["not_new_oos_or_promotion"]
     r.iloc[25]=float("nan")
     assert chronological_fragility(r)=={}
+
+
+def test_base_cost_research_is_separate_from_machine_verdict():
+    r = {
+        "oos":{"years":4,"max_dd":-.1,"sharpe":1.2},
+        "gate_sharpe":1.2,"gate_sharpe_basis":"raw","dsr":.99,"n_trials":1,
+        "bootstrap":{"p_sharpe_pos":.99},"yearly_sharpe":{"2023":1,"2024":1},
+        "stress_2x_cost":{"sharpe":.8},"benchmark":{"sharpe":1.0},
+        "pbo":None,"kind":"strategy","oos_selection_provenance":{
+            "train_only_seeds":True,"independent_fold_count":1,
+            "fold_transition_accounting_complete":True,"test_return_gaps":0,
+        },
+    }
+    assert validation.verdict(r)[0] == "WATCH"
+    review = validation.research_cost_review(r)
+    assert review["status"] == "FORWARD_RESEARCH_CANDIDATE"
+    assert review["stress_2x_status"] == "AT_OR_BELOW_BASE_COST_BENCHMARK"
+    assert review["trade_authorized"] is False
+    r["oos"]["sharpe"] = 1.0
+    assert validation.research_cost_review(r)["status"] == "WATCH"
+    r["oos_selection_provenance"]["independent_fold_count"] = 0
+    assert validation.research_cost_review(r)["stress_2x_status"] == "INSUFFICIENT_EVIDENCE"
