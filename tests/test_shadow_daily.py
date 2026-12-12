@@ -61,7 +61,7 @@ def test_next_open_trade_and_later_return_paired_at_both_costs():
     two = {"A": 101, "B": 99}
     zero = {"A": 0, "B": 0}
     p = {"held_from_open": {}, "entry_turnover": {}}
-    ranks = sd.weights_at_close(pd.DataFrame({"A": [90., 100.], "B": [100., 100.]}), {"A", "B"},
+    ranks = sd.weights_at_close(pd.DataFrame({"A": [90., 100.], "B": [100., 100.]}),
                               {"params": {"lookback": 1, "skip": 0, "top_n": 1}})
     assert ranks == (a, b)
     scores, held, turnover = sd.opening_marks(ranks, p, one, one, zero, .0005)

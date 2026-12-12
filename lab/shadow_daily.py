@@ -45,8 +45,9 @@ def freeze(hid, row, uni, evidence):
     costs = uni["costs"]
     if set(costs) != {"commission", "slippage"} or not all(0 <= float(x) < .02 for x in costs.values()):
         return None
-    return dict(policy=POLICY, hypothesis=hid, variant=row["variant"], params=params, symbols=symbols,
-                costs=costs, universe=spec["universe"], eligibility="S_AND_P_500_SNAPSHOT", evidence=evidence,
+    return dict(policy=POLICY, hypothesis=f"SHADOW-{hid}-FIXED-BASKET", source_hypothesis=hid,
+                variant=row["variant"], params=params, symbols=symbols,
+                costs=costs, universe=spec["universe"], eligibility="FIXED_DECLARED_BASKET_OVER_PROSPECTIVE_TRIAL", evidence=evidence,
                 data_source="YAHOO_EXACT_XNYS_DAILY", currency="USD", trade_authorized=False)
 
 
@@ -90,19 +91,23 @@ def process(book, run_at, session, prior_session, month_end, candidates, data):
             print(f"{manifest['hypothesis']}: {type(exc).__name__}: {exc}")
             continue
         rows.append(dict(observation, session=session, first_observed_at=run_at))
+        matched = [r["scores"] for r in rows if r["scores"] and set(r["scores"]) == {"strategy", "control"}]
+        trial["paired_returns"] = {"sessions": len(matched), "compounded_net": {
+            name: {cost: (math.prod(1 + r[name][cost] for r in matched) - 1) if matched else None
+                   for cost in ("1x", "2x")} for name in ("strategy", "control")}}
         trial["status"] = ("COMPLETE_RESEARCH_ONLY" if len(rows) >= MAX_BARS
                            else "OBSERVING_RETURNS" if observation["scores"] else "OBSERVING_NO_SETTLED_RETURN")
     return book
 
 
-def weights_at_close(closes, live_members, manifest):
+def weights_at_close(closes, manifest):
     """Same 12–skip ranking convention as Superlab, with real month-ends."""
     p = manifest["params"]
     values = closes.iloc[-1-p["skip"]] / closes.iloc[-1-p["lookback"]] - 1
-    # Match the backtest tie order; apply membership mask after ranking.
+    # Match the strategy's original order when resolving ties. The prospective
+    # basket is frozen at registration; neither strategy nor control rotates it.
     top = values.sort_values(ascending=False, kind="stable").head(p["top_n"])
-    active = [t for t in top.index if t in live_members]
-    return ({t: 1 / p["top_n"] for t in active}, {t: 1 / len(closes.columns) for t in closes.columns if t in live_members})
+    return ({t: 1 / p["top_n"] for t in top.index}, {t: 1 / len(closes.columns) for t in closes.columns})
 
 
 def opening_marks(target, previous, opens, prior_opens, dividends, unit_cost):
@@ -130,8 +135,6 @@ def opening_marks(target, previous, opens, prior_opens, dividends, unit_cost):
 
 def read_exact(manifest, session, prior_session, month_end, previous):
     import yfinance as yf
-    from lab import membership
-    membership.CACHE.mkdir(parents=True, exist_ok=True)
     import exchange_calendars as ec
 
     symbols = manifest["symbols"]
@@ -174,22 +177,11 @@ def read_exact(manifest, session, prior_session, month_end, previous):
     next_target = None
     targets_evidence = None
     if month_end:
-        roster = membership.load("sp500")
-        eligible_rosters = roster[roster["date"] <= index[-1]]
-        if eligible_rosters.empty:
-            raise ValueError("dated membership unavailable")
-        final = eligible_rosters.iloc[-1]
-        if index[-1] - final["date"] > pd.Timedelta(days=45):
-            raise ValueError("membership snapshot stale")
-        roster_members = {t.strip().replace(".", "-") for t in str(final["tickers"]).split(",")}
-        members = [t for t in symbols if t in roster_members]
-        if not members:
-            raise ValueError("no eligible member in universe")
         p = manifest["params"]
-        targets_evidence = {"members": members, "membership_snapshot_date": str(final["date"].date()),
+        targets_evidence = {"fixed_basket_digest": digest(symbols),
                             "ranking_input_digest": digest([(t, float(closes[t].iloc[-1-p["lookback"]]),
                                                              float(closes[t].iloc[-1-p["skip"]])) for t in symbols])}
-        next_target = weights_at_close(pd.DataFrame(closes, columns=symbols), set(members), manifest)
+        next_target = weights_at_close(pd.DataFrame(closes, columns=symbols), manifest)
     return dict(captured_opens=opens, cash_dividends=div, held_from_open=held,
                 entry_turnover=turnover, scores=scores, next_open_target=next_target,
                 signal_evidence=targets_evidence)
