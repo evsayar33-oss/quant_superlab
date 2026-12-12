@@ -120,9 +120,17 @@ def prepare(root,work,payload,pointer,scope,day):
         raise ValueError('periodic complete snapshot rebase due')
     base=work/'base.tar'
     if base.stat().st_size>MAX_TAR or digest(base)!=meta['tar_sha']:raise ValueError('local base mismatch')
-    target=work/'target.tar';target_digest=archive(root,target)
+    # Exact content/mode/path identity means the deterministic canonical tar
+    # already exists as the verified base. Avoid rewriting and re-reading it.
+    target_digest=fingerprint(root)
+    target=work/'target.tar'
+    if target_digest==meta['digest']:
+        target_bytes=base.stat().st_size
+    else:
+        archive(root,target,expected=target_digest)
+        target_bytes=target.stat().st_size
     obj={'schema':SCHEMA,'scope':scope,'day':day,'base_day':meta['day'],'base_digest':meta['digest'],
-         'base_tar_sha':meta['tar_sha'],'target_digest':target_digest,'target_tar_bytes':target.stat().st_size,
+         'base_tar_sha':meta['tar_sha'],'target_digest':target_digest,'target_tar_bytes':target_bytes,
          'patch_sha':'identity','patch_bytes':0}
     # Pointer alone is sufficient when the restored and updated contents match.
     if target_digest!=meta['digest']:

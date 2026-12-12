@@ -34,7 +34,10 @@ class DeltaStoreTests(unittest.TestCase):
         new=prepare(self.base,self.work,self.payload,self.pointer,'1d-long','20261205')
         self.assertEqual(new['base_digest'],self.sha)
     def test_identity_pointer_requires_no_patch(self):
-        out=prepare(self.base,self.work,self.payload,self.pointer,'1d-both','20261204')
+        from unittest.mock import patch
+        with patch('scripts.arena_delta_store.archive',side_effect=AssertionError('identity must not rewrite tar')):
+            out=prepare(self.base,self.work,self.payload,self.pointer,'1d-both','20261204')
+        self.assertFalse((self.work/'target.tar').exists())
         self.assertEqual(out['patch_bytes'],0);self.assertEqual(out['key'],'')
         self.assertEqual(reconstruct(self.base,self.work,self.payload,self.pointer,'1d-both','20261204',out['pointer_key'])['digest'],self.sha)
     def test_corrupt_patch_does_not_replace_base(self):
