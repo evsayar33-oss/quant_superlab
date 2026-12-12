@@ -78,11 +78,14 @@ def run_variant(p: Panel, rule: str, params: dict, exit_id: int, side: str, cost
     return R, X, res.meta["trades"]
 
 
-def make_variant_signals(p, rule, params, filt="none", confirm=None, delay=0):
+def make_variant_signals(p, rule, params, filt="none", confirm=None, delay=0, *, rule_signal=None):
     """Build signals on the exact original panel before any batching."""
-    sig = rules.RULES[rule].fn(p, **params)
+    if rule_signal is None:
+        def rule_signal(name, args):
+            return rules.RULES[name].fn(p, **args)
+    sig = rule_signal(rule, params)
     if confirm:
-        sec = rules.RULES[confirm["rule"]].fn(p, **_tuples(confirm.get("params") or {}))
+        sec = rule_signal(confirm["rule"], _tuples(confirm.get("params") or {}))
         sig = rules.confirm(sig, sec, int(confirm.get("within", 0)))
     if filt and filt != "none":
         sig = rules.apply_filter(sig, p, filt)
@@ -204,13 +207,27 @@ def _spec_batch_job(jobs):
     coin, exit_id, side, costs = jobs[0][1], jobs[0][2]["exit_id"], jobs[0][3], jobs[0][4]
     q = subpanel(_G["panel"], [coin])
     successful, failed = [], []
+    # Lifetime is one immutable single-asset batch. A 32-cell batch can
+    # retain at most 64 rule outputs; no state or prices carry to another
+    # panel or run. Confirmation/filter functions compose without mutation.
+    signals_by_rule = {}
+
+    def rule_signal(name, args):
+        # repr separates e.g. True, 1 and 1.0 instead of coalescing
+        # otherwise equal dictionary keys before calling a rule.
+        key = (name, repr(sorted(args.items())))
+        if key not in signals_by_rule:
+            signals_by_rule[key] = rules.RULES[name].fn(q, **args)
+        return signals_by_rule[key]
+
     for job in jobs:
         tag, c, spec, mode, fee = job
         if (c, spec["exit_id"], mode, fee) != (coin, exit_id, side, costs):
             raise ValueError("unmatched stage-2 batch")
         try:
             sig = make_variant_signals(q, spec["rule"], _tuples(spec["params"]),
-                                       spec.get("filter", "none"), spec.get("confirm"))
+                                       spec.get("filter", "none"), spec.get("confirm"),
+                                       rule_signal=rule_signal)
             fields = (sig.entry_long, sig.exit_long, sig.entry_short, sig.exit_short)
             # Match trade_engine.arr alignment, missing signal and NaN semantics.
             arrays = [np.zeros(len(q.index), dtype=bool) if f is None else
@@ -222,7 +239,9 @@ def _spec_batch_job(jobs):
     if not successful:
         return failed
     try:
-        width = STAGE2_BATCH
+        # Smaller batches still use a power of two, so each neutral
+        # padded column's weight and the per-asset rescaling remain exact.
+        width = 1 << (len(successful) - 1).bit_length()
         names = [f"trial_{i}" for i in range(width)]
         def duplicate(frame):
             return pd.DataFrame(np.repeat(frame.to_numpy(), width, axis=1), index=q.index, columns=names)
