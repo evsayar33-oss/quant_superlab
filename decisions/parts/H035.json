@@ -4,7 +4,7 @@
   "reasons": [
     "DSR 0.612 < 0.9 (luck not excluded after 55 trials)",
     "OOS Sharpe (excess of T-bill) 0.078 < 0.5",
-    "bootstrap P(SR>0) 0.835 < 0.85",
+    "bootstrap P(SR>0) 0.811 < 0.85",
     "only 50% of OOS years positive",
     "with 2x costs it does not beat the equal-weight benchmark",
     "Reality Check p missing or > 0.1",
@@ -47,39 +47,39 @@
     "entry_short_next_open": []
   },
   "gate_sharpe": 0.078,
-  "pbo": 0.216,
-  "reality_check_p": 0.93,
+  "pbo": 0.218,
+  "reality_check_p": 0.918,
   "dsr": 0.612,
   "n_trials": 55,
   "oos": {
     "start": "2009-01-09 00:00:00",
-    "end": "2026-12-04 00:00:00",
-    "years": 17.9,
+    "end": "2026-12-11 00:00:00",
+    "years": 17.92,
     "cagr": 0.0168,
     "vol": 0.1029,
     "sharpe": 0.214,
     "sharpe_excess_rf": 0.078,
     "sortino": 0.106,
     "max_dd": -0.439,
-    "max_dd_bars": 814,
+    "max_dd_bars": 815,
     "calmar": 0.038,
     "ulcer": 0.304,
-    "var95": -0.0215,
+    "var95": -0.0214,
     "cvar95": -0.0368,
     "omega": 1.106,
-    "tail_ratio": 1.074,
+    "tail_ratio": 1.075,
     "skew": -0.874,
-    "kurtosis": 9.505,
+    "kurtosis": 9.518,
     "hit_rate": 0.435,
     "psr": 0.814,
     "time_in_market": null,
     "turnover_ann": 1.36,
-    "bench_cagr": 0.0851,
-    "bench_sharpe": 0.481,
-    "info_ratio": -0.522,
-    "beta": 0.342,
+    "bench_cagr": 0.0825,
+    "bench_sharpe": 0.47,
+    "info_ratio": -0.507,
+    "beta": 0.341,
     "up_capture": 0.34,
-    "down_capture": 0.366
+    "down_capture": 0.365
   },
   "trade_stats": {
     "n_trades": 29,
@@ -119,8 +119,8 @@
     },
     "bear": {
       "sharpe": -1.65,
-      "ann_ret": -0.1047,
-      "bars": 323
+      "ann_ret": -0.1043,
+      "bars": 324
     },
     "calm": {
       "sharpe": 0.59,
@@ -130,7 +130,7 @@
     "stressed": {
       "sharpe": -0.09,
       "ann_ret": -0.0109,
-      "bars": 448
+      "bars": 449
     },
     "vix_lt_20": {
       "sharpe": 0.57,
@@ -139,8 +139,8 @@
     },
     "vix_20_30": {
       "sharpe": 0.49,
-      "ann_ret": 0.0448,
-      "bars": 235
+      "ann_ret": 0.0446,
+      "bars": 236
     },
     "vix_ge_30": {
       "sharpe": -1.71,
@@ -155,7 +155,7 @@
     "curve_normal": {
       "sharpe": 0.23,
       "ann_ret": 0.0247,
-      "bars": 810
+      "bars": 811
     }
   },
   "robustness": {
@@ -166,20 +166,20 @@
     },
     "neighbourhood": {
       "neighbours": 3,
-      "best_sharpe": 0.597,
+      "best_sharpe": 0.596,
       "neighbour_median": 0.397,
       "share_positive": 1.0,
       "stability": 0.665
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 0.588,
-      "sharpe_median": 0.613
+      "sharpe_min": 0.594,
+      "sharpe_median": 0.621
     },
     "random_entry": {
       "actual_ret_per_exposure_ann": 0.1539,
-      "random_median_ann": 0.1178,
-      "random_p95_ann": 0.1478,
+      "random_median_ann": 0.1151,
+      "random_p95_ann": 0.1349,
       "trades_actual": 55,
       "p_value": 0.0
     },
@@ -203,19 +203,56 @@
         15.0
       ],
       "positive_bar_skip_probability": 0.02,
-      "terminal_p05": -0.3821,
-      "terminal_median": 0.1986,
-      "maxdd_p05": -0.5382,
-      "probability_drawdown_below_50pct": 0.087,
+      "terminal_p05": -0.4062,
+      "terminal_median": 0.2053,
+      "maxdd_p05": -0.5471,
+      "probability_drawdown_below_50pct": 0.104,
       "diagnostic_only": true,
       "not_broker_fills_or_future_forecast": true
+    },
+    "chronological_fragility": {
+      "method": "CHRONOLOGICAL_LEAVE_ONE_BLOCK_OUT",
+      "blocks": [
+        {
+          "from": "2009-01-09 00:00:00",
+          "to": "2013-06-28 00:00:00",
+          "n": 234,
+          "block_return": 0.21897466329895862,
+          "remaining_return": 0.10590393508730479
+        },
+        {
+          "from": "2013-07-05 00:00:00",
+          "to": "2017-12-22 00:00:00",
+          "n": 234,
+          "block_return": -0.10062860575610492,
+          "remaining_return": 0.498901216496181
+        },
+        {
+          "from": "2017-12-29 00:00:00",
+          "to": "2022-06-17 00:00:00",
+          "n": 234,
+          "block_return": 0.0921813126894216,
+          "remaining_return": 0.23429037033650899
+        },
+        {
+          "from": "2022-06-24 00:00:00",
+          "to": "2026-12-11 00:00:00",
+          "n": 234,
+          "block_return": 0.12585793182481544,
+          "remaining_return": 0.19737032427267345
+        }
+      ],
+      "positive_remaining": 4,
+      "worst_remaining_return": 0.10590393508730479,
+      "diagnostic_only": true,
+      "not_new_oos_or_promotion": true
     }
   },
   "protection_rules_passed": [],
   "recommended_overlay": "equity_ma_8",
   "kelly_fraction": -0.811,
   "oos_csv": "results/H035_supertrend_flip_metals_1w_oos.csv",
-  "validated_at": "2026-12-05T14:30:51+00:00",
+  "validated_at": "2026-12-12T21:03:24+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-04 00:00:00"
+  "data_end": "2026-12-11 00:00:00"
 }
