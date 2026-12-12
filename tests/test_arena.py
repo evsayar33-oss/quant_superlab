@@ -310,3 +310,42 @@ def test_stage2_worker_recovery_does_not_repeat_completed_prefix(monkeypatch):
     monkeypatch.setattr(screen,"ProcessPoolExecutor",Pool)
     assert screen._pmap(fn,list(range(6)),2)==[0,2,4,6,8,10]
     assert calls==list(range(6))
+
+
+def test_stage2_cached_sparse_batches_equal_independent_cells():
+    from unittest.mock import patch
+    p = _panel(2, 420, seed=64)
+    coin, other = p.columns
+    p.member = pd.DataFrame(True, index=p.index, columns=p.columns)
+    p.member.loc[p.index[160:168], coin] = False
+    p.c.loc[p.index[200], coin] = np.nan
+    costs = Costs(.0006, .0005, .012, .04)
+    spec = {"rule": "rsi_reversal", "params": {"n": 14, "lo": 30, "exit": 50}, "exit_id": 18,
+            "filter": "none", "confirm": None}
+
+    def job(i, name=coin, side="both"):
+        out = {**spec, "filter": ("none", "adx20", "trend_sma200")[i % 3],
+               "params": {**spec["params"], "n": 14 if i % 2 else 21},
+               "confirm": {"rule": "donchian_breakout", "params": {"entry": 20, "exit": 10},
+                           "within": i % 4}}
+        return str(i), name, out, side, costs
+
+    base, conf = rules.RULES["rsi_reversal"], rules.RULES["donchian_breakout"]
+    with patch.dict(screen._G, {"panel": p}):
+        for size in (2, 7, 17, 32):
+            jobs = [job(i, side=("long", "short", "both")[size % 3]) for i in range(size)]
+            # Force an intermediate invalid job to exercise adaptive width
+            # after signal failures as well as a genuinely sparse batch.
+            bad = ("bad", coin, {**spec, "rule": "ABSENT_TEST_RULE"}, jobs[0][3], costs)
+            if size < 32:
+                jobs.insert(1, bad)
+            native = {item[0]: item for item in map(screen._spec_job, jobs)}
+            with patch.object(base, "fn", wraps=base.fn) as bp, patch.object(conf, "fn", wraps=conf.fn) as cp:
+                actual = {item[0]: item for item in screen._spec_batch_job(jobs)}
+                assert bp.call_count == 2 and cp.call_count == 1
+            assert actual == native
+        # A physically different single-asset panel cannot share the cache.
+        with patch.object(base, "fn", wraps=base.fn) as bp:
+            screen._spec_batch_job([job(i, coin) for i in range(7)])
+            screen._spec_batch_job([job(i, other) for i in range(7)])
+            assert [list(c.args[0].columns) for c in bp.call_args_list] == [[coin], [coin], [other], [other]]
