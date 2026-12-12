@@ -547,6 +547,11 @@ def run(p: Panel, costs: Costs, cfg: dict, workers: int | None = None) -> dict:
         r2_, s2_ = evaluate(new_cands, ctx)
         rows.update(r2_); series.update(s2_)
 
+    # The optional baseline evidence lane never feeds canonical tiers or the roster.
+    reviews = base_cost_reviews(rows, series, ctx, n_trials, trial_srs)
+    for key, review in reviews.items():
+        rows[key]["research_cost_review"] = review
+
     # ---------------- DSR (every trial of BOTH stages counted), tiers, log
     for key, row in rows.items():
         if row["stage"] in ("OK", "S6", "S7", "S5"):
@@ -661,6 +666,62 @@ def evaluate(cands: dict, ctx: dict) -> tuple[dict, dict]:
     return rows, series
 
 
+def base_cost_reviews(rows, series, ctx, n_trials, trial_srs, *, limit=64):
+    """Continue original S3 rejects through non-cost checks in a separate lane.
+
+    Arena screen used the same past to choose and evaluate variants, so even
+    positive results here are discovery leads, not independent OOS proof or a
+    forward signup. Never change canonical candidate fields, exits or tiers.
+    """
+    sc, q, side, costs = ctx["sc"], ctx["q"], ctx["side"], ctx["costs"]
+    reviewed = {}
+    pending = []
+    for key, row in rows.items():
+        if row["stage"] != "S3":
+            continue
+        ret, neighbours = row["ret_full"], row["nb_share"]
+        r0, _ = series[key]
+        payload = {"policy": "ARENA_BASE_COST_DISCOVERY_V1", "trade_authorized": False,
+                   "stress_status": "AT_OR_BELOW_ZERO", "base_net": ret,
+                   "canonical_stage": "S3", "independent_oos_verified": False}
+        reviewed[key] = payload
+        if not len(r0) or not np.isfinite(ret) or ret <= 0 or not np.isfinite(row["sharpe"]) or row["sharpe"] <= 0:
+            payload["status"] = "BASE_NET_NOT_POSITIVE"
+        elif neighbours is None or not np.isfinite(neighbours) or neighbours < sc.get("min_neighbour_share_pos", .5):
+            payload["status"] = "BASE_PLATEAU_NOT_VERIFIED"
+        elif row["pos_years"] < sc.get("min_pos_year_frac", .6) or row["psr"] < sc.get("min_psr", .9):
+            payload["status"] = "BASE_POSITIVE_YEARS_OR_PSR_FAILED"
+        else:
+            try:
+                dsr = float(metrics.dsr(r0, n_trials, trial_srs))
+            except (RuntimeError, ValueError, ArithmeticError):
+                dsr = np.nan
+            payload["base_dsr"] = round(dsr, 3) if np.isfinite(dsr) else None
+            if payload["base_dsr"] is None or payload["base_dsr"] < sc.get("tier_a_min_dsr", .9):
+                payload["status"] = "BASE_DSR_FAILED"
+            else:
+                pending.append(key)
+    # One single-asset replay per selected S3 lead, never mixed into canonical S5.
+    pending.sort(key=lambda k: (-reviewed[k]["base_dsr"], -rows[k]["sharpe"], str(k)))
+    for i, key in enumerate(pending):
+        row, out = rows[key], reviewed[key]
+        if i >= limit:
+            out["status"] = "WAITING_DELAY_REPLAY_BUDGET"
+            continue
+        try:
+            delayed, _, _ = run_spec(subpanel(q, [row["coin"]]), row["spec"], side, costs, delay=1)
+            r1 = delayed[row["coin"]].dropna()
+            kept = float(metrics.sharpe(r1)) / row["sharpe"] if len(r1) else np.nan
+            out["base_delay_sharpe_retained"] = round(kept, 3) if np.isfinite(kept) else None
+            out["status"] = ("BASE_COST_DISCOVERY_LEAD_NEEDS_INDEPENDENT_OOS"
+                             if np.isfinite(kept) and kept >= sc.get("min_delay_retained", .4)
+                             else "BASE_DELAY_FAILED")
+        except (RuntimeError, ValueError, KeyError) as exc:
+            out["status"] = "WAITING_DELAY_REPLAY_ERROR"
+            out["error_class"] = type(exc).__name__
+    return reviewed
+
+
 def rank_key(row: dict):
     tier = {"A": 0, "B": 1}.get(row.get("tier"), 2)
     stage = ["OK", "S7", "S6", "S5", "S4", "S3", "S2", "S1"].index(row["stage"]) if row["stage"] in \
@@ -713,6 +774,14 @@ def markdown(res: dict, cfg: dict, roster_note: str = "") -> str:
                      f"{r['sharpe']} | {r['max_dd']:.0%} | {cd.get('full', {}).get('profit_factor')} | {_pc(cd, 'win_rate')} | "
                      f"{cd.get('full', {}).get('payoff')} | {_pc(cd, 'breakeven_wr')} | {_pc(cd, 'wr_margin', True)} | "
                      f"{_pc(cd, 'expectancy', True, 2)} | {r.get('dsr')} |")
+    research = [r["research_cost_review"] for r in res["rows"].values() if "research_cost_review" in r]
+    if research:
+        counts = {}
+        for review in research:
+            counts[review["status"]] = counts.get(review["status"], 0) + 1
+        L += ["", "## 1× maliyet araştırması (emir ve terfi yok)", "",
+              "Native S3 ve seçimler aynı. Bu ölçümler bağımsız ileri test değildir.", ""]
+        L += [f"- {status}: {count}" for status, count in sorted(counts.items())]
     # agent-style narration per coin
     L += ["", "## Coin coin özet (ajan günlüğü)", ""]
     by = {}
@@ -783,6 +852,9 @@ def to_frame(res: dict) -> pd.DataFrame:
         cd = r["card"]
         d = {k: r.get(k) for k in ("coin", "rule", "family", "params", "variant", "stage_no", "stage", "why", "tier", "sharpe", "max_dd",
                                    "psr", "dsr", "pos_years", "trades", "nb_share", "stress_ret", "delay_kept")}
+        review = r.get("research_cost_review") or {}
+        for key in ("status", "base_net", "base_dsr", "base_delay_sharpe_retained"):
+            d[f"research_cost_{key}"] = review.get(key)
         for w, v in cd.items():
             if not v.get("no_data"):
                 d[f"ret_{w}"] = v["ret"]
