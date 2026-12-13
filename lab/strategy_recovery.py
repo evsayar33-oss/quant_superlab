@@ -51,11 +51,14 @@ def inventory(seed):
     for r in seed["rows"]:
         spec=r.get("spec") or {}
         prm=r.get("params") or {}
-        reason="RULE_SIGNAL_REPLAY" if spec.get("rule") and prm and prm.get("_exit")==0 and not prm.get("_overlay") else "NEEDS_ORIGINAL_EXECUTOR_ADAPTER"
+        reason=("RULE_SIGNAL_REPLAY" if spec.get("rule") and prm and prm.get("_exit")==0 and not prm.get("_overlay")
+                else "RULE_NATIVE_PORTFOLIO_REPLAY" if spec.get("rule") and prm
+                else "WEIGHT_INTENT_REPLAY" if spec.get("strategy") and prm
+                else "NEEDS_ORIGINAL_EXECUTOR_ADAPTER")
         rows.append({"id":r["id"],"original_verdict":r["verdict"],"original_reasons":r.get("reasons"),
                      "original_trials":r.get("n_trials"),"original_data_end":r.get("data_end"),
                      "recovery_key":digest({"version":VERSION,"capability":capability(),"entry":r}),"adapter":reason,
-                     "status":"QUEUED" if reason=="RULE_SIGNAL_REPLAY" else "BLOCKED_ADAPTER"})
+                     "status":"QUEUED" if reason!="NEEDS_ORIGINAL_EXECUTOR_ADAPTER" else "BLOCKED_ADAPTER"})
     return rows
 
 def study(p,entry,exit_signal,side,cost,cutoff,holds=(5,10,20),max_events=1000):
@@ -108,6 +111,46 @@ def study(p,entry,exit_signal,side,cost,cutoff,holds=(5,10,20),max_events=1000):
             "baseline":"original signal exit capped at each horizon, not original portfolio",
             "portfolio_return":False,"untouched_oos":False,"overlap_possible":True,"policies":summary}
 
+def weight_signals(target):
+    """Native target intentions, not positions or order fills; no lookahead."""
+    sign=np.sign(target.fillna(0))
+    before=sign.shift(1).fillna(0)
+    return {1:((sign==1)&(before!=1),sign!=1),-1:((sign==-1)&(before!=-1),sign!=-1)}
+
+def portfolio_replay(cand,p,v,costs,cutoff):
+    """Native portfolio engine with the same rule, filter, sizing and costs.
+    Alternative exits may change slot availability/re-entry, so this is not
+    the matched-entry event experiment. No selection, no forward evidence.
+    """
+    from lab.trade_engine import EXIT_GRID
+    from lab import metrics
+    base=cand.run(p,v,costs)
+    trials=[]
+    original=v.params["_exit"]
+    # Fixed small pilot, distinct original retained. No result-based selection.
+    choices=[i for i in (0,22,34,38) if i!=original]
+    end=pd.Timestamp(cutoff)
+    for i in choices:
+        alt=CD.Variant(v.key+"|recovery_exit="+str(i),{**v.params,"_exit":i})
+        try:
+            r=cand.run(p,alt,costs)
+            idx=base.returns.index.intersection(r.returns.index)
+            idx=idx[idx<=end]
+            a,b=base.returns.reindex(idx),r.returns.reindex(idx)
+            if not len(idx) or not np.isfinite(a).all() or not np.isfinite(b).all():
+                trials.append({"exit":i,"status":"BLOCKED_COMMON_PATH"});continue
+            base2=a-base.turnover.reindex(idx)*costs.per_turnover
+            alt2=b-r.turnover.reindex(idx)*costs.per_turnover
+            if not np.isfinite(base2).all() or not np.isfinite(alt2).all():
+                trials.append({"exit":i,"status":"BLOCKED_COST_PATH"});continue
+            trials.append({"exit":i,"policy":EXIT_GRID[i].label(),"status":"MEASURED_EXPLORATORY","bars":len(idx),
+                "start":str(idx[0]),"end":str(idx[-1]),
+                "original_compound":float((1+a).prod()-1),"alternative_compound":float((1+b).prod()-1),
+                "original_compound_2x":float((1+base2).prod()-1),"alternative_compound_2x":float((1+alt2).prod()-1)})
+        except Exception as exc:trials.append({"exit":i,"status":"BLOCKED_EXECUTION","error":str(exc)[:200]})
+    return {"status":"MEASURED_EXPLORATORY" if any(x["status"]=="MEASURED_EXPLORATORY" for x in trials) else "BLOCKED_NO_COMPARABLE_PORTFOLIO",
+            "original_exit":original,"trials":trials,"same_entry_intent_not_same_fills":True,"untouched_oos":False}
+
 def run(seed,ids,loader):
     rows={r["id"]:r for r in seed["rows"]};q=inventory(seed);lookup={r["id"]:r for r in q}
     cache={};out=[]
@@ -122,10 +165,27 @@ def run(seed,ids,loader):
             if p.member is None and spec["universe"] in ("sp_megacap","us_largecap_100","bist30","bist100"):
                 out.append({**ticket,"status":"BLOCKED_MEMBERSHIP_MASK"});continue
             cand=CD.from_spec(spec);v=CD.Variant(r["variant"],r["params"])
-            sig=cand._signals(p,v)
+            # Current carry costs cannot be represented by the event mark adapter.
+            if ticket["adapter"]!="RULE_NATIVE_PORTFOLIO_REPLAY" and (costs.borrow_annual or costs.funding_annual):
+                out.append({**ticket,"status":"BLOCKED_CARRY_MODEL_ADAPTER"});continue
+            if ticket["adapter"]=="RULE_NATIVE_PORTFOLIO_REPLAY":
+                result=portfolio_replay(cand,p,v,costs,r["data_end"])
+                out.append({**ticket,"status":result["status"],"native_portfolio":result});continue
             sides={}
-            if cand.side!="short":sides["long"]=study(p,sig.entry_long,sig.exit_long,1,2*costs.per_turnover,r["data_end"])
-            if cand.side!="long" and sig.entry_short is not None:sides["short"]=study(p,sig.entry_short,sig.exit_short,-1,2*costs.per_turnover,r["data_end"])
+            if ticket["adapter"]=="WEIGHT_INTENT_REPLAY":
+                if r["params"].get("_overlay"):
+                    # Original overlay-scaled held positions are not entry intentions.
+                    out.append({**ticket,"status":"BLOCKED_ORIGINAL_OVERLAY_ADAPTER"});continue
+                target=cand.strat(p,**{k:x for k,x in v.params.items() if not k.startswith("_")})
+                if p.member is not None:target=target.where(p.member.reindex_like(target).fillna(False),0)
+                for side,(entry,exit_signal) in weight_signals(target).items():
+                    mark=study(p,entry,exit_signal,side,2*costs.per_turnover,r["data_end"])
+                    mark["baseline"]="original target direction exit capped; not portfolio weights or fills"
+                    sides["long" if side==1 else "short"]=mark
+            else:
+                sig=cand._signals(p,v)
+                if cand.side!="short":sides["long"]=study(p,sig.entry_long,sig.exit_long,1,2*costs.per_turnover,r["data_end"])
+                if cand.side!="long" and sig.entry_short is not None:sides["short"]=study(p,sig.entry_short,sig.exit_short,-1,2*costs.per_turnover,r["data_end"])
             status="MEASURED_EXPLORATORY" if any(x["status"]=="MEASURED_EXPLORATORY" for x in sides.values()) else "BLOCKED_NO_MEASURED_SIDE"
             out.append({**ticket,"status":status,"sides":sides})
         except Exception as exc:
