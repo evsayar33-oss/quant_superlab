@@ -68,31 +68,46 @@ def measure(repo,now,request=api):
         pass
     return result
 
-def coordinate(owner,now,request=api):
+def coordinate(owner,now,request=api,private_host=None):
     names=discover(owner,request)
+    scope='PUBLIC_ACTIVE_ONLY'
+    if private_host is not None:
+        # Only the private workflow host may contribute its own private report.
+        # Never use a broad token or publish this aggregate from a public host.
+        prefix=owner+'/'
+        if not private_host.startswith(prefix) or not NAME.fullmatch(private_host[len(prefix):]):
+            raise ValueError('private host identity')
+        meta=request('repos/'+private_host)
+        if (meta.get('full_name','').lower()!=private_host.lower() or meta.get('private') is not True
+                or meta.get('archived') is not False):
+            raise ValueError('private host scope')
+        if private_host[len(prefix):].lower() in {n.lower() for n in names}:raise ValueError('duplicate host')
+        names.append(private_host[len(prefix):])
+        scope='PUBLIC_ACTIVE_PLUS_PRIVATE_HOST'
     rows=[measure(owner+'/'+n,now,request) for n in names]
     totals={}
     for key in METRICS:
         values=[r['metrics'][key] for r in rows if key in r['metrics']]
         totals[key]={'measured_bytes':sum(values),'covered':len(values),'expected':len(rows),
-                     'complete_public_scope':bool(rows) and len(values)==len(rows)}
+                     'complete_measured_scope':bool(rows) and len(values)==len(rows)}
     pressure=[{'repository':r['repository'],**p} for r in rows for p in r['pressure']]
     pressure.sort(key=lambda p:(p['reason']!='BUDGET_EXCEEDED',p.get('days',0),-p.get('ratio',0),p['repository']))
-    return {'schema':1,'observed_at':now.isoformat(),'scope':'PUBLIC_ACTIVE_ONLY',
+    return {'schema':1,'observed_at':now.isoformat(),'scope':scope,
             'billing_quota':'UNKNOWN','totals':totals,'repositories':rows,'priority':pressure,
             'action_policy':'Local Guardians preserve evidence first; no cross-repo write or research throttling.'}
 
 def main():
     owner=os.environ['GITHUB_REPOSITORY'].split('/')[0]
-    report=coordinate(owner,datetime.now(timezone.utc))
+    host=os.environ['GITHUB_REPOSITORY'] if os.getenv('FLEET_INCLUDE_PRIVATE_HOST')=='1' else None
+    report=coordinate(owner,datetime.now(timezone.utc),private_host=host)
     print(json.dumps(report,indent=2))
     if os.getenv('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
-            f.write('## Fleet capacity (public active repositories only)\n\n')
+            f.write('## Fleet capacity ('+report['scope']+')\n\n')
             for k,v in report['totals'].items():
                 f.write(f"- {k}: {v['measured_bytes']} bytes across {v['covered']}/{v['expected']} repositories\n")
             for p in report['priority']:
                 f.write(f"- {p['repository']}: {p['metric']} {p['reason']}\n")
-            f.write('\nAccount billing limits and private repository usage are unknown. No research jobs are disabled.\n')
+            f.write('\nAccount billing limits and any other private repository usage are unknown. No research jobs are disabled.\n')
 
 if __name__=='__main__':main()
