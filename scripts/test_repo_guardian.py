@@ -658,5 +658,16 @@ class ArchiveFairRetryTests(unittest.TestCase):
         self.assertEqual(result["unresolved_failed_count"],1)
         self.assertTrue(errors)
 
+    def test_missing_inventory_does_not_clear_unresolved_failure(self):
+        now=datetime(2026,12,13,tzinfo=timezone.utc)
+        errors=[]
+        old={"archive_restore":{"artifact_id":1,"status":"FAILED"}}
+        result=guardian.restore_sample("a/b",[],old,now,guardian.time.monotonic(),errors)
+        self.assertEqual(result["status"],"NO_ELIGIBLE_PENDING_VERIFICATION")
+        self.assertEqual(result["unresolved_failed_count"],1)
+        self.assertIn("1",result["pending"])
+        self.assertTrue(errors)
+
+
 if __name__ == '__main__':
     unittest.main()
