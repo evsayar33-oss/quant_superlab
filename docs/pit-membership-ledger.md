@@ -18,7 +18,9 @@ check corrections and completeness, and establish storage/use rights. It must
 pin the exact bundle digest externally. Consumer-side hashing alone is not
 authentication. The coverage receipt is exact-session; weekend/holiday and
 exchange session validation remains the caller's responsibility. The CLI only
-supports changes effective at session open; ambiguous intraday or close changes
+supports changes effective at session open. For S&P 500 and Nasdaq-100, the
+target-session roster is unavailable before the 09:30 New York core opening;
+a planned roster is not returned as effective membership. Ambiguous intraday or close changes
 require separate supported semantics and must not be coerced. Use canonical
 provider symbols and independently verify identity changes. No historical
 coverage is inferred from silence or today's roster.

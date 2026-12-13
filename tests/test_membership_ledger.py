@@ -33,6 +33,32 @@ class Ledger(unittest.TestCase):
         self.assertEqual(r["non_member_symbols"],["LATER","T0"])
         self.assertFalse(r["trade_authorized"])
 
+    def test_announced_sp500_rebalance_does_not_apply_before_core_open(self):
+        record = fixture()
+        record["baseline"]["members"][-2:] = ["ARE", "MOS"]
+        record["changes"][1].update(
+            add=["LNG", "ROIV"], remove=["ARE", "MOS"],
+            source_url="https://www.spglobal.com/spdji/en/documents/indexnews/announcements/"
+                       "20261204-1485929/1485929_shuffle546-december2026.pdf",
+            published_at="2026-12-04T22:15:00Z", acquired_at="2026-12-05T00:00:00Z")
+        # Member baseline and coverage timestamps are synthetic.
+        def at(day, heard, decision):
+            record["coverage"].update(through_session=day, published_at=heard, acquired_at=heard)
+            raw = json.dumps(record).encode()
+            return verify(raw, expected_sha256=hashlib.sha256(raw).hexdigest(),
+                          index="SP500", session=date.fromisoformat(day),
+                          decision_at=datetime.fromisoformat(decision),
+                          universe=["ARE", "LNG", "MOS", "ROIV"])
+
+        old = at("2026-12-18", "2026-12-18T19:00:00+00:00", "2026-12-18T21:00:00+00:00")
+        self.assertEqual(old["member_symbols"], ["ARE", "MOS"])
+        with self.assertRaisesRegex(ValueError, "planned, not yet effective"):
+            at("2026-12-21", "2026-12-21T14:00:00+00:00", "2026-12-21T14:29:59+00:00")
+        current = at("2026-12-21", "2026-12-21T14:00:00+00:00", "2026-12-21T14:30:00+00:00")
+        self.assertEqual(current["member_symbols"], ["LNG", "ROIV"])
+        self.assertEqual(current["non_member_symbols"], ["ARE", "MOS"])
+        self.assertFalse(current["trade_authorized"])
+
     def test_fail_closed(self):
         for mutate in (
             lambda r:r["coverage"].update(complete=False),

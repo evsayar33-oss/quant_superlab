@@ -11,7 +11,7 @@ import hashlib
 import hmac
 import json
 import re
-from datetime import date, datetime
+from datetime import date, datetime, time
 from pathlib import Path
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
@@ -77,8 +77,15 @@ def verify(payload, *, expected_sha256, index, session, decision_at, universe=No
         raise ValueError("ledger digest mismatch")
     zone, minimum, maximum, hosts = POLICIES[index]
     local = ZoneInfo(zone)
-    if decision_at.astimezone(local).date() < session:
+    local_decision = decision_at.astimezone(local)
+    if local_decision.date() < session:
         raise ValueError("future session")
+    # This interface returns effective membership, never a planned-opening
+    # roster. NY equity indices have a 09:30 local core opening boundary.
+    # The caller still validates the exchange session calendar.
+    if (index in {"SP500", "NASDAQ100"} and local_decision.date() == session
+            and local_decision.time() < time(9, 30)):
+        raise ValueError("session-open roster is planned, not yet effective")
     record = json.loads(payload, object_pairs_hook=_pairs)
     if record.get("schema") != SCHEMA or record.get("index") != index:
         raise ValueError("wrong ledger index or schema")
