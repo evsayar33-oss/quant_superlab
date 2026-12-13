@@ -38,3 +38,23 @@ class Recovery(unittest.TestCase):
         self.assertEqual(list(x[1][0].A),[False,True,False,False,False])
         self.assertEqual(list(x[-1][0].A),[False,False,False,True,False])
         self.assertTrue(x[1][1].A.iloc[3])
+
+    def test_versioned_queue_preserves_original_and_selects_exact_keys(self):
+        from lab.strategy_recovery import extend_seed,select_batch,update_progress
+        from datetime import datetime,timezone,timedelta
+        from unittest.mock import patch
+        original={"id":"H1","verdict":"REJECT","spec":{"rule":"rsi"},"params":{"_exit":0},"variant":"a","data_end":"2020-01-01","reasons":None,"kind":None,"n_trials":1}
+        changed={**original,"variant":"b","data_end":"2021-01-01"}
+        seed=extend_seed({"rows":[original]},{"hypotheses":{"H1":changed}})
+        self.assertEqual(len(seed["rows"]),2)
+        self.assertEqual(seed["rows"][0],original)
+        self.assertEqual(extend_seed(seed,{"hypotheses":{"H1":changed}}),seed)
+        now=datetime(2026,12,13,tzinfo=timezone.utc)
+        with patch("lab.strategy_recovery.capability",return_value="v1"):
+            q=inventory(seed)
+        self.assertNotEqual(q[0]["recovery_key"],q[1]["recovery_key"])
+        state=update_progress({},[{**q[0],"status":"BLOCKED_EXECUTION"}],now)
+        self.assertEqual(select_batch(q,state,by_key=True,now=now),[q[1]["recovery_key"]])
+        self.assertEqual(len(select_batch(q,state,by_key=True,now=now+timedelta(days=1))),2)
+        with patch("lab.strategy_recovery.capability",return_value="v2"):
+            self.assertTrue(set(x["recovery_key"] for x in inventory(seed)).isdisjoint(x["recovery_key"] for x in q))

@@ -4,7 +4,7 @@ import recovery_storage as store
 import hashlib
 import json
 from pathlib import Path
-from datetime import date
+from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 from lab import candidates as CD
@@ -20,35 +20,49 @@ def digest(obj):
 def capability():
     """Only material recovery changes invalidate a completed ticket."""
     h=hashlib.sha256()
-    for name in ("strategy_recovery.py","exit_policy_research.py","candidates.py","rules.py","trade_engine.py"):
-        h.update(name.encode());h.update((ROOT/"lab"/name).read_bytes())
+    # Include data, costs and execution as well as policy code. Never use a
+    # volatile repository HEAD: unrelated commits must not requeue history.
+    paths=[ROOT/"run.py",*sorted((ROOT/"lab").rglob("*.py")),*sorted((ROOT/"config").glob("*.yaml"))]
+    for path in paths:
+        h.update(str(path.relative_to(ROOT)).encode());h.update(b"\0");h.update(path.read_bytes());h.update(b"\0")
     return h.hexdigest()
 
-def select_batch(queue,state,limit=2):
+def select_batch(queue,state,limit=2,*,by_key=False,now=None):
+    epoch=int(now.timestamp()) if now is not None else None
     tickets=[r for r in queue if r["status"]=="QUEUED"]
-    pending=[r for r in tickets if state.get(r["recovery_key"],{}).get("status")!="MEASURED_EXPLORATORY"]
-    # New tickets first; then least recently attempted blocked tickets.
+    pending=[]
+    for r in tickets:
+        prev=state.get(r["recovery_key"],{})
+        if prev.get("status")=="MEASURED_EXPLORATORY":continue
+        # Persistent blocked evidence is not discarded, but repeated data
+        # failure backs off for 1,2,4,8,16,30 days. New code gets a new key.
+        attempts=prev.get("attempts",0)
+        delay=min(30,2**min(max(0,attempts-1),5))*86400
+        if epoch is not None and attempts and epoch-prev.get("checked_ts",0)<delay:continue
+        pending.append(r)
     pending.sort(key=lambda r:(state.get(r["recovery_key"],{}).get("attempts",0),r["id"],r["recovery_key"]))
-    return [r["id"] for r in pending[:limit]]
+    return [r["recovery_key" if by_key else "id"] for r in pending[:limit]]
 
 def extend_seed(seed,registry):
-    """Keep immutable initial cohort; add new IDs only. Changed variants are debt
-    for a later multi-version adapter, not silent replacements of original rows."""
-    rows=list(seed["rows"]);seen={r["id"] for r in rows}
+    """Preserve each distinct historical version, not just the latest ID."""
+    rows=list(seed["rows"]);seen={digest(r) for r in rows}
     for hid,r in sorted(registry.get("hypotheses",{}).items()):
-        if hid not in seen and r.get("verdict") in ("REJECT","WATCH"):
-            rows.append({"id":hid,**{k:r.get(k) for k in ("verdict","reasons","kind","spec","params","variant","data_end","n_trials")}})
+        if r.get("verdict") not in ("REJECT","WATCH"):continue
+        row={"id":hid,**{k:r.get(k) for k in ("verdict","reasons","kind","spec","params","variant","data_end","n_trials")}}
+        key=digest(row)
+        if key not in seen:rows.append(row);seen.add(key)
     return {**seed,"rows":rows}
 
-def update_progress(state,results):
+def update_progress(state,results,now=None):
     for r in results:
         k=r["recovery_key"]
         state[k]={"status":r["status"],"attempts":state.get(k,{}).get("attempts",0)+1,
-                  "id":r["id"],"receipt_sha":digest(r)}
+                  "id":r["id"],"receipt_sha":digest(r),
+                  "checked_ts":int(now.timestamp()) if now is not None else 0}
     return state
 
 def inventory(seed):
-    rows=[]
+    rows=[];cap=capability();seen=set()
     for r in seed["rows"]:
         spec=r.get("spec") or {}
         prm=r.get("params") or {}
@@ -56,11 +70,16 @@ def inventory(seed):
                 else "RULE_NATIVE_PORTFOLIO_REPLAY" if spec.get("rule") and prm
                 else "WEIGHT_INTENT_REPLAY" if spec.get("strategy") and prm
                 else "NEEDS_ORIGINAL_EXECUTOR_ADAPTER")
+        original=digest(r);key=digest({"version":VERSION,"capability":cap,"entry":r})
+        if key in seen:continue
+        seen.add(key)
         rows.append({"id":r["id"],"original_verdict":r["verdict"],"original_reasons":r.get("reasons"),
                      "original_trials":r.get("n_trials"),"original_data_end":r.get("data_end"),
-                     "recovery_key":digest({"version":VERSION,"capability":capability(),"entry":r}),"adapter":reason,
+                     "original_version_sha":original,"capability_sha":cap,
+                     "recovery_key":key,"adapter":reason,
                      "status":"QUEUED" if reason!="NEEDS_ORIGINAL_EXECUTOR_ADAPTER" else "BLOCKED_ADAPTER"})
     return rows
+
 
 def study(p,entry,exit_signal,side,cost,cutoff,holds=(5,10,20),max_events=1000):
     """Same signal cohort; compare to original signal exit capped at each horizon.
@@ -153,10 +172,16 @@ def portfolio_replay(cand,p,v,costs,cutoff):
             "original_exit":original,"trials":trials,"same_entry_intent_not_same_fills":True,"untouched_oos":False}
 
 def run(seed,ids,loader):
-    rows={r["id"]:r for r in seed["rows"]};q=inventory(seed);lookup={r["id"]:r for r in q}
+    rows={digest(r):r for r in seed["rows"]};q=inventory(seed)
+    lookup={r["recovery_key"]:r for r in q}
     cache={};out=[]
-    for hid in ids:
-        r=rows[hid];ticket=lookup[hid]
+    for key in ids:
+        ticket=lookup.get(key)
+        if ticket is None:
+            matches=[r for r in q if r["id"]==key]
+            if len(matches)!=1:raise ValueError("ambiguous or missing original hypothesis version")
+            ticket=matches[0]
+        r=rows[ticket["original_version_sha"]]
         if ticket["status"]!="QUEUED":
             out.append(ticket);continue
         spec=r["spec"];key=digest({k:spec.get(k) for k in ("universe","start","timeframe","tickers")})
@@ -211,10 +236,12 @@ def main():
         saved=state_dir/"seed.json"
         if saved.exists():seed=json.loads(saved.read_text())
         seed=extend_seed(seed,json.loads((ROOT/"decisions/registry.json").read_text()))
-    ids=[r["id"] for r in inventory(seed) if r["status"]=="QUEUED"]
+    now=datetime.now(timezone.utc)
+    q=inventory(seed)
+    ids=[r["recovery_key"] for r in q if r["status"]=="QUEUED"]
     if args.inventory_only:ids=[]
-    elif args.pilot:ids=[i for i in PILOT if i in ids]
-    elif state_dir:ids=select_batch(inventory(seed),state)
+    elif args.pilot:ids=[r["recovery_key"] for r in q if r["status"]=="QUEUED" and r["id"] in PILOT][:2]
+    elif state_dir:ids=select_batch(q,state,by_key=True,now=now)
     else:ids=ids[:2]
     capacity=store.inspect(state_dir) if state_dir else None
     if capacity and capacity["status"]=="DEFERRED_STORAGE":ids=[]
@@ -228,7 +255,7 @@ def main():
                 receipt=store.preserve(state_dir,r["recovery_key"],r)
                 if receipt["receipt_sha"]!=digest(r):raise ValueError("RECOVERY_DIGEST_CONTRACT")
                 added+=receipt["added_bytes"];raw+=receipt["raw_bytes"]
-            store.write_json(state_file,update_progress(state,out["results"]))
+            store.write_json(state_file,update_progress(state,out["results"],now))
             store.write_json(saved,seed)
         out["storage"]={**capacity,"added_compressed_bytes":added,"raw_receipt_bytes":raw}
         print("RECOVERY_STORAGE",json.dumps(out["storage"],sort_keys=True))
