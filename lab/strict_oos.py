@@ -39,8 +39,72 @@ def _rank(runs, keys, index, a, b, n=1):
     return [key for _, key in values[:n]]
 
 
+def _meta_score(arr, method):
+    """Fixed ranker catalogue; never use observations after the training end."""
+    def sr(x):
+        sd=float(np.std(x,ddof=1))
+        return float(np.mean(x)/sd) if len(x)>1 and sd>0 else None
+    if len(arr)<6:return None
+    if method=="sharpe":return sr(arr)
+    if method=="median_block_sharpe":
+        parts=[sr(x) for x in np.array_split(arr,3)]
+        return float(np.median(parts)) if all(x is not None for x in parts) else None
+    if method=="downside_penalty":
+        sd=float(np.std(arr,ddof=1))
+        return float((np.mean(arr)-.25*np.mean(np.maximum(-arr,0.)))/sd) if sd>0 else None
+    raise ValueError("unregistered meta ranker")
+
+
+META_METHODS=("sharpe","median_block_sharpe","downside_penalty")
+
+
+def meta_rank(runs,keys,index,a,b):
+    """Learn a ranker within the outer training window only.
+
+    Candidate identities are the original fixed stage-one catalogue.
+    Inner validation is a ranking diagnostic on already costed returns,
+    not an independent execution proof. Outer evaluation uses the ordinary
+    exact model-handoff turnover accounting below. Never select by outer PnL.
+    """
+    data={}
+    for key in dict.fromkeys(keys):
+        if key not in runs:continue
+        x=runs[key][0].reindex(index[a:b]).to_numpy(dtype=float)
+        if len(x)>=24 and np.isfinite(x).all():data[key]=x
+    if not data:
+        ranked=_rank(runs,keys,index,a,b,1)
+        return ranked,{"method":"sharpe","status":"INSUFFICIENT_INNER_HISTORY","inner_trials":0}
+    n=b-a
+    # Two nonoverlapping held-out slices within the training window.
+    boundaries=(n//2,3*n//4,n)
+    def pick(method,end):
+        scored=[]
+        for key,x in data.items():
+            score=_meta_score(x[:end],method)
+            if score is not None and np.isfinite(score):scored.append((score,key))
+        return min(scored,key=lambda p:(-p[0],p[1]))[1] if scored else None
+    scores={}
+    for method in META_METHODS:
+        held=[]
+        for lo,hi in zip(boundaries,boundaries[1:]):
+            key=pick(method,lo)
+            if key is None:break
+            held.append(data[key][lo:hi])
+        if len(held)!=2:continue
+        x=np.concatenate(held)
+        # Net return per bar is a transparent inner score, with no claimed
+        # inner switching-cost proof. Outer handoff is accounted separately.
+        score=float(x.mean())
+        if np.isfinite(score):scores[method]=score
+    if not scores:
+        return _rank(runs,keys,index,a,b,1),{"method":"sharpe","status":"INSUFFICIENT_INNER_RANKING","inner_trials":len(META_METHODS)}
+    method=min(scores,key=lambda m:(-scores[m],META_METHODS.index(m)))
+    key=pick(method,n)
+    return ([key] if key else _rank(runs,keys,index,a,b,1)),{"method":method,"status":"TRAIN_ONLY_META_SELECTED","inner_trials":len(META_METHODS),"inner_net_mean_scores":scores,"inner_handoff_not_verified":True}
+
+
 def nested_walk_forward(cand, panel, costs, stage1, runs, train_years=3.0,
-                        test_months=6, *, warm=None, ppy=None):
+                        test_months=6, *, warm=None, ppy=None, meta_research=False):
     """Return train-only selected OOS, real fold-specific closed trades and audit.
 
     Secondary exit, sizing and overlay hypotheses are *generated anew
@@ -114,16 +178,20 @@ def nested_walk_forward(cand, panel, costs, stage1, runs, train_years=3.0,
         te = min(t0 + step, len(index))
         a = t0 - train
         available = [key for key in first if key in cache]
-        if isinstance(cand, CD.RuleCandidate) and cand.staged:
+        if not meta_research and isinstance(cand, CD.RuleCandidate) and cand.staged:
             seeds = _rank(cache, available, index, a, t0, cand.stage2_top)
             next_stage = [by_key[k] for k in seeds]
             available += expand(cand.variants(stage=2, seeds=next_stage))
             seeds2 = _rank(cache, available, index, a, t0, 2)
             available += expand(cand.variants(stage=3, seeds=[by_key[k] for k in seeds2]))
         # Portfolio overlays are also selected from train-only seeds.
-        seeds3 = _rank(cache, available, index, a, t0, 2)
-        available += expand(cand.overlay_variants([by_key[k] for k in seeds3]))
-        chosen = _rank(cache, available, index, a, t0, 1)
+        if meta_research:
+            chosen,meta=meta_rank(cache,available,index,a,t0)
+        else:
+            seeds3 = _rank(cache, available, index, a, t0, 2)
+            available += expand(cand.overlay_variants([by_key[k] for k in seeds3]))
+            chosen = _rank(cache, available, index, a, t0, 1)
+            meta=None
         if not chosen:
             raise ValueError("STRICT_OOS_FOLD_HAS_NO_TRAIN_QUALIFIED_VARIANT")
         key = chosen[0]
@@ -190,6 +258,7 @@ def nested_walk_forward(cand, panel, costs, stage1, runs, train_years=3.0,
             "variant": key,
             "train_eligible_variants": len(set(available)),
             "train_only_seed_selection": True,
+            **({"meta_ranker":meta} if meta is not None else {}),
             "switch_turnover_reconciled_to_prior_fold": bool(switched),
             "oos_sharpe": round(float(sr.mean() / sr.std() * math.sqrt(ppy)), 3)
                           if sr.std() > 0 else 0.0,
