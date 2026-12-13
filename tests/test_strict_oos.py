@@ -335,3 +335,26 @@ def test_exposure_is_distinct_from_nonzero_returns():
     assert m["mean_unallocated_notional_proxy"] == .375
     assert metrics.summary(r, gross_weights=g.iloc[:-1])["time_in_market"] is None
     assert metrics.summary(r)["time_in_market"] is None
+
+def test_meta_ranker_ignores_outer_returns_and_counts_inner_trials():
+    idx=pd.bdate_range("2020-01-01",periods=90)
+    rng=np.random.default_rng(42)
+    a=rng.normal(.004,.01,90);b=rng.normal(.001,.01,90)
+    def rows(x,y):
+        return {"A":(pd.Series(x,index=idx),None,None),"B":(pd.Series(y,index=idx),None,None)}
+    first=strict_oos.meta_rank(rows(a,b),["A","B"],idx,0,60)
+    a[60:]=-0.9;b[60:]=0.9
+    second=strict_oos.meta_rank(rows(a,b),["A","B"],idx,0,60)
+    assert first==second
+    assert first[1]["inner_trials"]==3
+    assert first[1]["method"] in strict_oos.META_METHODS
+
+def test_meta_research_uses_existing_handoff_and_never_expands_stage():
+    _,p,first,data,mock_run=make_case()
+    with patch.object(CD,"run_all",side_effect=AssertionError("meta must not expand")):
+        out=strict_oos.nested_walk_forward(FakeRule(),p,Costs(.002,0),first,
+            {k:data[k] for k in ("A","B")},train_years=1,test_months=6,warm=0,ppy=10,meta_research=True)
+    assert out["trials"]==2
+    assert out["fold_execution_verified"]
+    assert out["first_bar_model_transition_turnover"]>0
+    assert all(f["variant"] in ("A","B") and "meta_ranker" in f for f in out["folds"])

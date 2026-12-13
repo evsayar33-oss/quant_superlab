@@ -334,6 +334,25 @@ def validate(spec: dict, p: Panel, costs: Costs, train_years: float = 3.0, test_
         "robustness_studies_requested": bool(studies),
         "full_history_final_variant_diagnostics_do_not_gate_oos": True,
     }
+    if studies and has_oos and len(fold_initial_variants)>1:
+        # A separate, stage-one-only research policy. Reuses causal return
+        # cache; no new candidate sweep, no gate or promotion effect.
+        try:
+            meta=SO.nested_walk_forward(cand,p,costs,fold_initial_variants,fold_initial_runs,
+                                       train_years,test_months,ppy=ppy,meta_research=True)
+            mr=meta["oos"]
+            rep["meta_selection_research"]={
+                "status":"MEASURED_RESEARCH_ONLY" if len(mr)>0 else "INSUFFICIENT_FOLDS",
+                "research_only":True,"trade_authorized":False,"gate_effect":False,
+                "catalogue":"FIXED_STAGE_ONE","rankers":list(SO.META_METHODS),
+                "candidate_trials":meta["trials"],
+                "ranker_trials":sum(f["meta_ranker"]["inner_trials"] for f in meta["folds"]),
+                "folds":meta["folds"],"outer_handoff_verified":meta["fold_execution_verified"],
+                "untouched_prospective":False,
+                "metrics":metrics.summary(mr,meta["turnover"],gross_weights=meta["gross_weights"]) if len(mr)>30 else None,
+            }
+        except (ValueError,ArithmeticError) as exc:
+            rep["meta_selection_research"]={"status":"UNAVAILABLE","reason":type(exc).__name__,"gate_effect":False,"trade_authorized":False}
     if studies and has_oos:
         rob = rep["robustness"]
         rob["delay"] = RB.delay_test(cand, p, final_v, costs)
