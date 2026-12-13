@@ -209,13 +209,14 @@ def fetch_checkpoint(out):
     selected=generation.select(release["assets"])
     if selected is None:raise ValueError("NO_SOURCE_CHECKPOINT")
     asset=selected["asset"]
-    if selected["kind"]=="delta":
+    if selected["kind"] in ("delta","multipart"):
         def download(item,path):
             size=item["size"]
             if size>available_bytes(path):raise ValueError("SOURCE_COMPRESSED_DISK_CAPACITY")
             with urlopen(Request(f"https://github.com/{REPO}/releases/download/research-state-v1/{item['name']}",headers={"User-Agent":"quant-superlab"}),timeout=120) as response,path.open("xb") as f:
                 if copy_bounded(response,f,size,"SOURCE_COMPRESSED_SIZE_MISMATCH")!=size:raise ValueError("SOURCE_COMPRESSED_SIZE_MISMATCH")
-        generation.restore_delta(selected,out,download,max_bytes=available_bytes(out))
+        if selected["kind"]=="multipart":generation.multi.restore_generation(selected,out,download,max_bytes=available_bytes(out))
+        else:generation.restore_delta(selected,out,download,max_bytes=available_bytes(out))
         return selected["sha256"]
     expected = NAME.fullmatch(asset["name"]).group(2)
     limit = min(MAX_RELEASE_ASSET_BYTES, available_bytes(out))
