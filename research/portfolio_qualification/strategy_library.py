@@ -288,11 +288,20 @@ def catalog(api, previous=None, only='all', include_guardian=False):
                 except (OSError,ValueError,KeyError) as exc:project['errors'].append({'ref':ref,'status':type(exc).__name__,'http_code':getattr(exc,'code',None)})
             if repo=='eaverse':
                 release=api.api(repository_api(repo)+'/releases/tags/research-state-v1')
-                for pattern,kind in ((ev.NAME,'eaverse_checkpoint'),(PANEL,'eaverse_panel')):
-                    items=sorted((a for a in release['assets'] if pattern.fullmatch(a['name']) and a.get('state')=='uploaded'),key=lambda a:a['name'])
-                    if not items:project['errors'].append({'status':'NO_'+kind.upper()});continue
-                    a=items[-1];sha=pattern.fullmatch(a['name']).group(2 if kind=='eaverse_checkpoint' else 1)
-                    sources.append(release_locator(repo,'research-state-v1',a,sha,kind))
+                from . import eaverse_generation as generation
+                selected=generation.select(release["assets"])
+                if selected is None:project["errors"].append({"status":"NO_EAVERSE_CHECKPOINT"})
+                else:
+                    loc=release_locator(repo,"research-state-v1",selected["asset"],selected["sha256"],"eaverse_checkpoint")
+                    if selected["kind"]=="delta":
+                        a=selected["anchor"]
+                        loc["checkpoint_kind"]="delta"
+                        loc["anchor"]=release_locator(repo,"research-state-v1",a,generation.FULL.fullmatch(a["name"]).group(2),"eaverse_anchor")
+                    sources.append(loc)
+                panels=sorted((a for a in release["assets"] if PANEL.fullmatch(a["name"]) and a.get("state")=="uploaded"),key=lambda a:a["name"])
+                if not panels:project["errors"].append({"status":"NO_EAVERSE_PANEL"})
+                else:
+                    a=panels[-1];sources.append(release_locator(repo,"research-state-v1",a,PANEL.fullmatch(a["name"]).group(1),"eaverse_panel"))
             if include_guardian and repo!='temel_islem':
                 try:
                     sources.extend(guardian_sources(api,repo))
@@ -715,8 +724,17 @@ def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900,archive=Fal
                     query_guardian_archive(api,loc,search,status,tmp,started+seconds,deep or bool(archive_id));continue
                 if loc['kind']=='eaverse_checkpoint':
                     if not deep:status['status']='DEEP_QUERY_REQUIRED';continue
-                    archive=tmp/('checkpoint.sqlite.'+loc['name'].rsplit('.',1)[1]);download_eaverse_pin(api,loc,archive)
-                    db=tmp/'source.sqlite';ev.expand_verified(archive,db,loc['sha256'])
+                    db=tmp/"source.sqlite"
+                    if loc.get("checkpoint_kind")=="delta":
+                        from . import eaverse_generation as generation
+                        a=loc["anchor"];pins={loc["name"]:loc,a["name"]:a}
+                        selected=generation.select([{"name":x["name"],"size":x["bytes"],"state":"uploaded"} for x in pins.values()])
+                        if selected["kind"]!="delta" or selected["sha256"]!=loc["sha256"] or generation.FULL.fullmatch(a["name"]).group(2)!=a["sha256"]:
+                            raise ValueError("EAVERSE_DELTA_CATALOG_PIN")
+                        generation.restore_delta(selected,db,lambda item,path:download_eaverse_pin(api,pins[item["name"]],path),max_bytes=ev.available_bytes(db))
+                    else:
+                        archive=tmp/('checkpoint.sqlite.'+loc['name'].rsplit('.',1)[1]);download_eaverse_pin(api,loc,archive)
+                        ev.expand_verified(archive,db,loc['sha256'])
                     status['records_scanned']=query_eaverse_db(db,loc,search,api,tmp,asset=asset)
                     continue
                 if loc['bytes']>MAX_DOCUMENT and loc.get('path',loc.get('name','')).endswith(('.json','.json.gz')):
