@@ -1,0 +1,98 @@
+"""Read-only public fleet capacity coordination. No trading or remote mutations.
+
+Local Guardians remain responsible for preservation/repair. This coordinator
+does not estimate billing quotas or change research cadence from missing data.
+"""
+import base64
+import json
+import os
+import re
+import subprocess
+from datetime import datetime, timezone, timedelta
+from pathlib import Path
+from urllib.parse import quote
+
+METRICS=('repository_bytes','artifact_bytes','cache_bytes','release_asset_bytes')
+MAX_AGE=timedelta(hours=36)
+NAME=re.compile(r'[A-Za-z0-9_.-]+\Z')
+
+def api(path):
+    raw=subprocess.check_output(['gh','api',path],text=True,stderr=subprocess.PIPE,timeout=30)
+    return json.loads(raw)
+
+def discover(owner,request=api):
+    if not NAME.fullmatch(owner):raise ValueError('owner')
+    rows=[];seen=set()
+    for page in range(1,101):
+        batch=request(f'users/{owner}/repos?type=owner&per_page=100&page={page}')
+        if not isinstance(batch,list):raise ValueError('repository inventory')
+        for r in batch:
+            if r.get('owner',{}).get('login','').lower()!=owner.lower():continue
+            if r.get('private') is not False or r.get('archived') is not False:continue
+            name=r['name']
+            if not NAME.fullmatch(name) or name in seen:raise ValueError('repository identity')
+            seen.add(name);rows.append(name)
+        if len(batch)<100:return sorted(rows,key=str.lower)
+    raise ValueError('inventory pagination incomplete')
+
+def measure(repo,now,request=api):
+    result={'repository':repo,'status':'UNKNOWN','metrics':{},'pressure':[]}
+    try:
+        envelope=request(f'repos/{repo}/contents/repository-health.json?ref=ops-health')
+        if envelope.get('encoding')!='base64' or envelope.get('size',0)>2*1024**2:raise ValueError('report format')
+        content=base64.b64decode(envelope['content'])
+        if len(content)>2*1024**2:raise ValueError('report size')
+        h=json.loads(content)
+        if h.get('repository','').lower()!=repo.lower():raise ValueError('report identity')
+        t=datetime.fromisoformat(h['observed_at'].replace('Z','+00:00'))
+        if not timedelta(0)<=now-t<=MAX_AGE:return {**result,'status':'STALE'}
+        if h.get('status')=='incomplete':return {**result,'status':'INCOMPLETE'}
+        if h.get('status') not in ('ok','attention'):raise ValueError('report status')
+        m=h['metrics'];policy=h.get('operational_warning_budgets',{})
+        forecasts=h.get('capacity_history',{}).get('forecasts',{})
+        for k in METRICS:
+            v=m.get(k)
+            if k=='release_asset_bytes' and h.get('release_inventory_status')!='MEASURED':continue
+            if type(v) is int and v>=0:result['metrics'][k]=v
+        for key,budget in policy.items():
+            value=m.get(key)
+            if type(budget) is not int or budget<=0 or type(value) is not int or value<0:continue
+            if key=='release_asset_bytes' and key not in result['metrics']:continue
+            f=forecasts.get(key,{})
+            days=f.get('stress_days_to_warning_budget')
+            if value>=budget:result['pressure'].append({'metric':key,'reason':'BUDGET_EXCEEDED','ratio':round(value/budget,3)})
+            elif f.get('basis')=='MEASURED_DAILY_SCENARIOS' and type(days) in (float,int) and 0<=days<=14:
+                result['pressure'].append({'metric':key,'reason':'PROJECTED_14D','days':days})
+        result['status']='MEASURED' if len(result['metrics'])==len(METRICS) else 'PARTIAL'
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,subprocess.SubprocessError):
+        pass
+    return result
+
+def coordinate(owner,now,request=api):
+    names=discover(owner,request)
+    rows=[measure(owner+'/'+n,now,request) for n in names]
+    totals={}
+    for key in METRICS:
+        values=[r['metrics'][key] for r in rows if key in r['metrics']]
+        totals[key]={'measured_bytes':sum(values),'covered':len(values),'expected':len(rows),
+                     'complete_public_scope':bool(rows) and len(values)==len(rows)}
+    pressure=[{'repository':r['repository'],**p} for r in rows for p in r['pressure']]
+    pressure.sort(key=lambda p:(p['reason']!='BUDGET_EXCEEDED',p.get('days',0),-p.get('ratio',0),p['repository']))
+    return {'schema':1,'observed_at':now.isoformat(),'scope':'PUBLIC_ACTIVE_ONLY',
+            'billing_quota':'UNKNOWN','totals':totals,'repositories':rows,'priority':pressure,
+            'action_policy':'Local Guardians preserve evidence first; no cross-repo write or research throttling.'}
+
+def main():
+    owner=os.environ['GITHUB_REPOSITORY'].split('/')[0]
+    report=coordinate(owner,datetime.now(timezone.utc))
+    print(json.dumps(report,indent=2))
+    if os.getenv('GITHUB_STEP_SUMMARY'):
+        with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f:
+            f.write('## Fleet capacity (public active repositories only)\n\n')
+            for k,v in report['totals'].items():
+                f.write(f"- {k}: {v['measured_bytes']} bytes across {v['covered']}/{v['expected']} repositories\n")
+            for p in report['priority']:
+                f.write(f"- {p['repository']}: {p['metric']} {p['reason']}\n")
+            f.write('\nAccount billing limits and private repository usage are unknown. No research jobs are disabled.\n')
+
+if __name__=='__main__':main()
