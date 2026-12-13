@@ -1,0 +1,42 @@
+name: Strategy recovery pilot (read-only)
+on:
+  push:
+    branches: ['fix/strategy-recovery-*', main]
+    paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', '.github/workflows/strategy_recovery.yml']
+  pull_request:
+    paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', '.github/workflows/strategy_recovery.yml']
+  workflow_dispatch:
+  schedule:
+    - cron: '43 3 * * 2'
+permissions:
+  contents: read
+concurrency:
+  group: strategy-recovery-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_strategy_recovery.py -v
+      - name: Inventory
+        run: python -m lab.strategy_recovery --inventory-only --output recovery-inventory.json
+      - name: Bounded real-data historical replay
+        if: github.event_name != 'pull_request'
+        run: |
+          if [ "${{ github.event_name }}" = schedule ]; then
+            python -m lab.strategy_recovery --output recovery-results.json
+          else
+            python -m lab.strategy_recovery --pilot --output recovery-results.json
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: strategy-recovery
+          retention-days: 30
+          path: recovery-*.json
