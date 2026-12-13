@@ -714,5 +714,25 @@ class NativeEvidenceHealthTests(unittest.TestCase):
         self.assertFalse(row["research_effectiveness_verified"])
 
 
+
+class PreventiveCapacityTests(unittest.TestCase):
+    def test_long_scenarios_and_no_quota_or_destructive_claim(self):
+        now=datetime(2026,12,13,tzinfo=timezone.utc)
+        previous={"capacity_history":{"schema":1,"release_inventory_version":1,
+            "samples":[{"observed_at":(now-timedelta(days=i)).isoformat(),
+                         "metrics":{"repository_bytes":100-i*10}} for i in (4,3,2,1)]}}
+        h=guardian.capacity_forecast({"repository_bytes":100},{"repository_bytes":200},previous,now)
+        row=h["forecasts"]["repository_bytes"]
+        self.assertEqual(row["projected_bytes"]["1825"]["baseline"],18350)
+        self.assertEqual(row["days_to_warning_budget"],10.)
+        plan=guardian.preventive_capacity_plan(h)
+        self.assertEqual(plan["items"]["repository_bytes"]["priority"],"BASELINE_WITHIN_30_DAYS")
+        self.assertFalse(plan["account_quota_verified"])
+        self.assertFalse(plan["items"]["repository_bytes"]["destructive_action_authorized"])
+
+    def test_missing_or_unmeasured_forecasts_do_not_trigger_action(self):
+        result=guardian.preventive_capacity_plan({"forecasts":{"repository_bytes":{"basis":"INSUFFICIENT_HISTORY"}}})
+        self.assertFalse(result["items"])
+
 if __name__ == '__main__':
     unittest.main()
