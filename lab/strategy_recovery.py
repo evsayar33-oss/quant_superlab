@@ -1,5 +1,6 @@
 """Read-only historical exit recovery. Never updates official decisions or orders."""
 import argparse
+import recovery_storage as store
 import hashlib
 import json
 from pathlib import Path
@@ -215,15 +216,22 @@ def main():
     elif args.pilot:ids=[i for i in PILOT if i in ids]
     elif state_dir:ids=select_batch(inventory(seed),state)
     else:ids=ids[:2]
+    capacity=store.inspect(state_dir) if state_dir else None
+    if capacity and capacity["status"]=="DEFERRED_STORAGE":ids=[]
+    elif capacity and capacity["status"]=="THROTTLED_STORAGE":ids=ids[:1]
     from run import get_panel
     out=run(seed,ids,lambda spec:get_panel(spec,False))
     if state_dir and not args.inventory_only:
-        for r in out["results"]:
-            path=state_dir/"receipts"/(r["recovery_key"]+"-"+digest(r)+".json")
-            path.parent.mkdir(parents=True,exist_ok=True)
-            if not path.exists():path.write_text(json.dumps(r,sort_keys=True,allow_nan=False)+"\n")
-        state_file.write_text(json.dumps(update_progress(state,out["results"]),sort_keys=True)+"\n")
-        saved.write_text(json.dumps(seed,sort_keys=True)+"\n")
+        added=raw=0
+        if capacity["status"]!="DEFERRED_STORAGE":
+            for r in out["results"]:
+                receipt=store.preserve(state_dir,r["recovery_key"],r)
+                if receipt["receipt_sha"]!=digest(r):raise ValueError("RECOVERY_DIGEST_CONTRACT")
+                added+=receipt["added_bytes"];raw+=receipt["raw_bytes"]
+            store.write_json(state_file,update_progress(state,out["results"]))
+            store.write_json(saved,seed)
+        out["storage"]={**capacity,"added_compressed_bytes":added,"raw_receipt_bytes":raw}
+        print("RECOVERY_STORAGE",json.dumps(out["storage"],sort_keys=True))
     Path(args.output).write_text(json.dumps(out,indent=2,allow_nan=False)+"\n")
     print(json.dumps({"queue":len(out["queue"]),"results":[{"id":r["id"],"status":r["status"],"sides":{k:{"status":v["status"],"valid_events":v.get("valid_events")} for k,v in r.get("sides",{}).items()}} for r in out["results"]]}))
 

@@ -1,13 +1,13 @@
 name: Strategy recovery (isolated evidence)
 on:
   push:
-    branches: ['fix/strategy-recovery-*', 'fix/recovery-all-adapters-*', main]
-    paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', '.github/workflows/strategy_recovery.yml']
+    branches: ['fix/strategy-recovery-*', 'fix/recovery-all-adapters-*', 'fix/recovery-bounded-storage-*', main]
+    paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', 'recovery_storage.py','tests/test_recovery_storage.py','.github/workflows/strategy_recovery.yml']
   pull_request:
-    paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', '.github/workflows/strategy_recovery.yml']
+    paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', 'recovery_storage.py','tests/test_recovery_storage.py','.github/workflows/strategy_recovery.yml']
   workflow_dispatch:
   schedule:
-    - cron: '43 3 * * 2'
+    - cron: '43 3 * * *'
 permissions:
   contents: read
 concurrency:
@@ -26,6 +26,7 @@ jobs:
           python-version: '3.11'
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p test_strategy_recovery.py -v
+      - run: python -m unittest discover -s tests -p test_recovery_storage.py -v
       - name: Inventory
         run: python -m lab.strategy_recovery --inventory-only --output recovery-inventory.json
       - name: Open isolated durable evidence worktree
@@ -53,9 +54,10 @@ jobs:
           cd "$RUNNER_TEMP/recovery-state"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! test -d recovery-evidence; then exit 0; fi
           git add recovery-evidence
           if ! git diff --cached --quiet; then
-            git commit -m "Preserve strategy recovery evidence"
+            git commit -m "Preserve strategy recovery evidence [skip ci]"
             git push origin HEAD:refs/heads/strategy-recovery-state
           fi
       - uses: actions/upload-artifact@v4
