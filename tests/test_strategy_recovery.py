@@ -30,3 +30,11 @@ class Recovery(unittest.TestCase):
         state=update_progress({},[{"id":"A","recovery_key":"A","status":"MEASURED_EXPLORATORY"},{"id":"B","recovery_key":"B","status":"BLOCKED_EXECUTION"}])
         self.assertEqual(select_batch(q,state),["C","B"])
         self.assertEqual(extend_seed({"rows":[{"id":"A"}]},{"hypotheses":{"A":{"verdict":"REJECT"},"B":{"verdict":"WATCH"}}})["rows"][0],{"id":"A"})
+
+    def test_weight_intent_not_held_positions(self):
+        from lab.strategy_recovery import weight_signals
+        t=pd.DataFrame({"A":[0,.2,.3,-.4,0]})
+        x=weight_signals(t)
+        self.assertEqual(list(x[1][0].A),[False,True,False,False,False])
+        self.assertEqual(list(x[-1][0].A),[False,False,False,True,False])
+        self.assertTrue(x[1][1].A.iloc[3])
