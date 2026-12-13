@@ -28,6 +28,13 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(L.classification({'status':'recheck_rejected','metrics':{'net':.9}},a),'SOURCE_REPORTED_FAILURE_OR_BLOCK')
         self.assertFalse(L.Search(positive=True).matches({'status':'historical_loss','metrics':{'net':.9}},'',a))
 
+    def test_negative_learning_source_is_not_a_decision_or_positive(self):
+        self.assertIn('research_reviews/negative_index/',L.EXTRA['temel_islem']['research/forward-evidence'])
+        loc={'repo':'temel_islem','path':'research_reviews/negative_index/a.json','url':'native'}
+        row={'status':'NEGATIVE_AT_5BPS','net':1.0,'research_only':True,'trade_authorized':False}
+        self.assertEqual(L.classification(row,loc),'SOURCE_NEGATIVE_LABEL_REVIEW_ONLY')
+        self.assertFalse(L.Search(positive=True).matches(row,'',loc))
+
     def test_private_guard_and_search_balancing(self):
         api=L.GitHub('never-print')
         with self.assertRaisesRegex(ValueError,'PRIVATE'):api.api('repos/evsayar33-oss/us_f1_bot')

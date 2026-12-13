@@ -61,7 +61,7 @@ EXTRA = {
     'quant_superlab': {'research/full-grid-evidence': ('evidence/full_grid/receipts-', 'evidence/full_grid/catalog.json',
                        'evidence/full_grid/progress.json','evidence/full_grid/coverage-audit.json','evidence/full_grid/research-cycle-latest.json','evidence/native_challenger/','evidence/full_grid/factor-expansion/'),
                        '@default': ('decisions/evidence/',)},
-    'temel_islem': {'research/forward-evidence': ('research_reviews/positive_index/',)},
+    'temel_islem': {'research/forward-evidence': ('research_reviews/positive_index/', 'research_reviews/negative_index/')},
     'temel_eaverse': {'@default': ('state/coverage_forward/events/', 'state/coverage_cross_v1/events/',
                                   'state/forward_ledger.jsonl', 'state/fusion_decisions.jsonl', 'research_manifest.json')},
     'early_accumulation_radar': {EAR_BRANCH: (EAR_MANIFEST, 'research_archive/v18/catalog.json'),
@@ -435,6 +435,8 @@ def classification(row,loc):
     statuses=status_of(row);words=[s.upper() for s in statuses.values()]
     if loc.get('repo')=='quant_superlab' and loc.get('path')=='decisions/registry.json' and row.get('verdict')=='ACCEPT':return 'SOURCE_REGISTRY_ACCEPT_NOT_NEW_AUTHORIZATION'
     if any(any(m in s for m in FAIL_MARKERS) for s in words):return 'SOURCE_REPORTED_FAILURE_OR_BLOCK'
+    if loc.get('repo')=='temel_islem' and row.get('status')=='NEGATIVE_AT_5BPS':
+        return 'SOURCE_NEGATIVE_LABEL_REVIEW_ONLY'
     if (loc.get('repo')=='temel_islem' and row.get('status')=='POSITIVE_RESEARCH_CANDIDATE'):
         return 'SOURCE_POSITIVE_LABEL_REVIEW_ONLY'
     if any(s in POSITIVE for s in words):return 'SOURCE_POSITIVE_LABEL_REVIEW_ONLY'
