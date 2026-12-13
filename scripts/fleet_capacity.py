@@ -35,8 +35,32 @@ def discover(owner,request=api):
         if len(batch)<100:return sorted(rows,key=str.lower)
     raise ValueError('inventory pagination incomplete')
 
+def native_status(health, now):
+    """Read the semantic receipt independently of capacity completeness."""
+    row=health.get("native_evidence_health")
+    if not isinstance(row,dict) or row.get("schema")!=1:
+        return {"status":"NOT_MEASURED"}
+    state=row.get("status")
+    if state in ("UNVERIFIED","DEFERRED_TIME_BUDGET"):
+        return {"status":state}
+    if state not in ("FRESH_RECEIPT","STALE_RECEIPT","SOURCE_REPORTED_FAILURE"):
+        return {"status":"UNVERIFIED"}
+    try:
+        stamp=datetime.fromisoformat(row["observed_at"].replace("Z","+00:00"))
+        hours=row["freshness_budget_hours"]
+        pin=row["receipt_pin"]
+        if type(hours) is not int or not 1<=hours<=168 or not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}",pin):
+            raise ValueError("receipt fields")
+        age=(now-stamp).total_seconds()/3600
+        if age< -5/60:raise ValueError("receipt future")
+        if state=="FRESH_RECEIPT" and age>hours:state="STALE_RECEIPT"
+        return {"status":state,"observed_at":stamp.isoformat(),"age_hours":round(max(0,age),2),
+                "receipt_pin":pin,"research_effectiveness_verified":False}
+    except (ValueError,TypeError,KeyError,AttributeError):
+        return {"status":"UNVERIFIED"}
+
 def measure(repo,now,request=api):
-    result={'repository':repo,'status':'UNKNOWN','metrics':{},'pressure':[]}
+    result={'repository':repo,'status':'UNKNOWN','metrics':{},'pressure':[],'native_evidence':{'status':'NOT_MEASURED'}}
     try:
         envelope=request(f'repos/{repo}/contents/repository-health.json?ref=ops-health')
         if envelope.get('encoding')!='base64' or envelope.get('size',0)>2*1024**2:raise ValueError('report format')
@@ -46,6 +70,7 @@ def measure(repo,now,request=api):
         if h.get('repository','').lower()!=repo.lower():raise ValueError('report identity')
         t=datetime.fromisoformat(h['observed_at'].replace('Z','+00:00'))
         if not timedelta(0)<=now-t<=MAX_AGE:return {**result,'status':'STALE'}
+        result['native_evidence']=native_status(h,now)
         if h.get('status')=='incomplete':return {**result,'status':'INCOMPLETE'}
         if h.get('status') not in ('ok','attention'):raise ValueError('report status')
         m=h['metrics'];policy=h.get('operational_warning_budgets',{})
@@ -92,7 +117,15 @@ def coordinate(owner,now,request=api,private_host=None):
                      'complete_measured_scope':bool(rows) and len(values)==len(rows)}
     pressure=[{'repository':r['repository'],**p} for r in rows for p in r['pressure']]
     pressure.sort(key=lambda p:(p['reason']!='BUDGET_EXCEEDED',p.get('days',0),-p.get('ratio',0),p['repository']))
+    health_counts={}
+    for row in rows:
+        status=row["native_evidence"]["status"]
+        health_counts[status]=health_counts.get(status,0)+1
+    health_priority=[{"repository":row["repository"],**row["native_evidence"]} for row in rows
+                     if row["native_evidence"]["status"]!="FRESH_RECEIPT"]
     return {'schema':1,'observed_at':now.isoformat(),'scope':scope,
+            'native_evidence_summary':{'expected':len(rows),'counts':health_counts,'effectiveness_verified':False},
+            'native_evidence_priority':health_priority,
             'billing_quota':'UNKNOWN','totals':totals,'repositories':rows,'priority':pressure,
             'action_policy':'Local Guardians preserve evidence first; no cross-repo write or research throttling.'}
 
