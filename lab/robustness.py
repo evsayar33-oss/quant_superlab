@@ -329,3 +329,57 @@ def exit_grid_study(p: Panel, entries: pd.DataFrame, side: int = 1, H: int = 40,
                             "t": float(r.mean() / r.std() * math.sqrt(len(r))) if r.std() > 0 else 0.0})
     df = pd.DataFrame(out).sort_values("t", ascending=False)
     return {"top": df.head(10).round(4).to_dict("records"), "n_events": int(len(e)), "table": df}
+
+
+
+def matched_close_exit_study(p: Panel, entries: pd.DataFrame, side=1, *, cost=.003,
+                             holds=(5, 10, 20), max_events=4000):
+    """Fixed entry cohort, close-triggered exits at NEXT open; exploratory only.
+
+    All policies and horizons share the same complete observed price paths.
+    Never rank by holdout or treat overlapping event marks as portfolio returns.
+    """
+    if side not in (-1, 1) or not holds or min(holds)<3 or cost<0 or max_events<1:
+        raise ValueError("invalid matched exit study parameters")
+    max_hold=max(holds)
+    ev=entries.reindex_like(p.c).fillna(False).astype(bool).to_numpy(copy=True)
+    ii,jj=np.nonzero(ev)
+    o,c=p.o.to_numpy(dtype=float),p.c.to_numpy(dtype=float)
+    complete=ii+1+max_hold<len(o)
+    e,jj=ii[complete]+1,jj[complete]
+    # Bound memory before materializing the event-path matrix.
+    available_events=len(e)
+    if len(e)>max_events:
+        sel=np.sort(np.random.default_rng(19).choice(len(e),max_events,replace=False))
+        e,jj=e[sel],jj[sel]
+    offsets=np.arange(max_hold+1)
+    opens=o[e[:,None]+offsets,jj[:,None]]
+    closes=c[e[:,None]+offsets[:-1],jj[:,None]]
+    valid=(np.isfinite(opens)&(opens>0)).all(axis=1)&(np.isfinite(closes)&(closes>0)).all(axis=1)
+    opens,closes=opens[valid],closes[valid]
+    result={"method":"MATCHED_CLOSE_NEXT_OPEN_V1","research_only":True,
+            "portfolio_return":False,"untouched_oos":False,"overlap_possible":True,
+            "complete_horizon_candidates":available_events,"sampled_paths":len(valid),
+            "valid_paths":len(opens),"invalid_paths":int((~valid).sum()),"policies":[]}
+    if not len(opens):
+        return result
+    signed=side*(closes/opens[:,:1]-1)
+    peaks=np.maximum.accumulate(np.maximum(signed,0),axis=1)
+    rows=np.arange(len(opens))
+    for h in holds:
+        baseline=side*(opens[:,h]/opens[:,0]-1)-cost
+        conditions={"fixed":np.zeros_like(signed[:,:h],dtype=bool),
+                    "no_progress_3":(signed[:,:h]<=0)&(np.arange(h)==2),
+                    "target_1pct":signed[:,:h]>=.01,
+                    "stop_1pct":signed[:,:h]<=-.01,
+                    "bracket_2_1pct":(signed[:,:h]>=.02)|(signed[:,:h]<=-.01),
+                    "trail_1pct_after_gain_1pct":(peaks[:,:h]>=.01)&((peaks[:,:h]-signed[:,:h])>=.01)}
+        for name,hit in conditions.items():
+            exit_at=np.where(hit.any(axis=1),hit.argmax(axis=1)+1,h)
+            net=side*(opens[rows,exit_at]/opens[:,0]-1)-cost
+            result["policies"].append({"max_hold":h,"policy":name,"n":len(net),
+                "mean_net":float(net.mean()),"mean_net_2x":float(net.mean()-cost),
+                "mean_delta_vs_fixed":float((net-baseline).mean()),
+                "mean_hold_bars":float(exit_at.mean()),
+                "early_exit_fraction":float((exit_at<h).mean())})
+    return result

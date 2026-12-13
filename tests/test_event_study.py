@@ -111,3 +111,29 @@ def test_locked_holdout_does_not_change_discovery_significance():
     assert first["p_value"] == second["p_value"]
     assert first["q_value"] == second["q_value"]
     assert first["holdout_excess_mean"] != second["holdout_excess_mean"]
+
+
+
+def test_matched_exit_next_open_gap_short_and_missing():
+    from types import SimpleNamespace
+    from lab.robustness import matched_close_exit_study
+    idx=pd.date_range("2020-01-01",periods=7)
+    o=pd.DataFrame({"X":[100,100,101,103,103,104,104]},index=idx,dtype=float)
+    c=o.copy()
+    c.iloc[1,0]=103
+    entries=pd.DataFrame(False,index=idx,columns=o.columns)
+    entries.iloc[0,0]=True
+    entries.iloc[-2,0]=True  # no full future path
+    p=SimpleNamespace(o=o,c=c)
+    a=matched_close_exit_study(p,entries,1,cost=.001,holds=(3,))
+    by={r["policy"]:r for r in a["policies"]}
+    assert a["valid_paths"]==1 and not a["portfolio_return"]
+    assert abs(by["target_1pct"]["mean_net"]-.009)<1e-12
+    assert by["target_1pct"]["mean_hold_bars"]==1
+    assert by["fixed"]["mean_hold_bars"]==3
+    assert abs(by["fixed"]["mean_delta_vs_fixed"])<1e-12
+    b=matched_close_exit_study(p,entries,-1,cost=.001,holds=(3,))
+    by={r["policy"]:r for r in b["policies"]}
+    assert abs(by["stop_1pct"]["mean_net"]+.011)<1e-12
+    c.iloc[2,0]=np.nan
+    assert matched_close_exit_study(p,entries,1,holds=(3,))["valid_paths"]==0
