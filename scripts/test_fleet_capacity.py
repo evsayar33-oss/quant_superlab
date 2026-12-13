@@ -41,4 +41,28 @@ class FleetTests(unittest.TestCase):
         self.assertEqual(measure('owner/one',NOW,lambda _:report('owner/two'))['metrics'],{})
         self.assertEqual(measure('owner/one',NOW,lambda _:report('owner/one',status='incomplete'))['metrics'],{})
 
+    def test_native_freshness_is_independent_of_capacity_and_recomputed(self):
+        def read(age,status):
+            env=report("owner/one",status="incomplete")
+            h=json.loads(base64.b64decode(env["content"]))
+            h["native_evidence_health"]={"schema":1,"status":status,
+                "observed_at":(NOW-timedelta(hours=age)).isoformat(),
+                "freshness_budget_hours":6,"receipt_pin":"a"*40}
+            b=json.dumps(h).encode()
+            return {"encoding":"base64","size":len(b),"content":base64.b64encode(b).decode()}
+        r=measure("owner/one",NOW,lambda _:read(8,"FRESH_RECEIPT"))
+        self.assertEqual(r["status"],"INCOMPLETE")
+        self.assertEqual(r["native_evidence"]["status"],"STALE_RECEIPT")
+        self.assertEqual(r["metrics"],{})
+        self.assertEqual(measure("owner/one",NOW,lambda _:read(1,"SOURCE_REPORTED_FAILURE"))["native_evidence"]["status"],"SOURCE_REPORTED_FAILURE")
+
+    def test_public_fleet_never_reads_private_receipt(self):
+        def request(path):
+            if path.startswith("users/"):
+                return [{"name":"hidden","owner":{"login":"owner"},"private":True,"archived":False}]
+            raise AssertionError(path)
+        r=coordinate("owner",NOW,request)
+        self.assertEqual(r["native_evidence_summary"]["expected"],0)
+        self.assertEqual(r["native_evidence_priority"],[])
+
 if __name__=='__main__':unittest.main()
