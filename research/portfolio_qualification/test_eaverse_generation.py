@@ -31,3 +31,33 @@ class Generation(unittest.TestCase):
             bundle.write_bytes(b"corrupt")
             with self.assertRaises(ValueError):G.restore_delta(selected,root/"bad.sqlite",download,max_bytes=1024**2)
             self.assertFalse((root/"bad.sqlite").exists())
+
+    def test_multipart_commit_point_and_exact_restore(self):
+        import shutil,tempfile,sqlite3
+        from pathlib import Path
+        from unittest.mock import patch
+        from research.portfolio_qualification import eaverse_multipart as M
+        with tempfile.TemporaryDirectory() as d,patch.object(M,"headroom",return_value=10*M.GIB):
+            root=Path(d);db=root/"source.sqlite"
+            with sqlite3.connect(db) as c:
+                c.execute("create table x(a)")
+                c.execute("insert into x values(1)")
+            parts=root/"parts";m=M.write(db,parts,part_bytes=4096)
+            path=parts/"manifest.json"
+            a={"name":"state-multipart-v1-00000000000000000011-"+m["sha256"]+"-"+M.file_sha(path)+".json","size":path.stat().st_size}
+            remote={a["name"]:path}
+            assets=[]
+            for row in m["parts"]:
+                name=G.multi.part_name(row)
+                remote[name]=parts/row["name"]
+                if not any(x["name"]==name for x in assets):assets.append({"name":name,"size":row["bytes"]})
+            full={"name":"state-00000000000000000010-"+"a"*64+".sqlite.zst","size":100}
+            self.assertEqual(G.select([full,*assets])["kind"],"full")
+            selected=G.select([full,*assets,a]);self.assertEqual(selected["kind"],"multipart")
+            def download(item,dest):shutil.copyfile(remote[item["name"]],dest)
+            out=root/"out.sqlite"
+            self.assertEqual(G.multi.restore_generation(selected,out,download,max_bytes=1024**2),m["sha256"])
+            self.assertEqual(db.read_bytes(),out.read_bytes())
+            with self.assertRaises(ValueError):G.multi.restore_generation({**selected,"parts":[]},root/"missing.sqlite",download,max_bytes=1024**2)
+            self.assertFalse((root/"missing.sqlite").exists())
+            with self.assertRaises(ValueError):G.select([a,dict(a)])
