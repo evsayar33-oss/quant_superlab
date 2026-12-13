@@ -90,16 +90,27 @@ def verify_receipt(payload: bytes, *, expected_sha256: str, expected_session: da
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--receipt", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--receipt", type=Path)
+    source.add_argument("--ledger", type=Path, help="Independently pinned official baseline and changes")
     parser.add_argument("--sha256", required=True, help="Independently pinned SHA-256")
     parser.add_argument("--session", type=date.fromisoformat, required=True)
     parser.add_argument("--decision-at", type=_stamp, required=True)
     parser.add_argument("--symbol", action="append", required=True)
     args = parser.parse_args()
-    with args.receipt.open("rb") as fp:
-        raw = fp.read(MAX_BYTES + 1)
-    print(json.dumps(verify_receipt(raw, expected_sha256=args.sha256, expected_session=args.session,
-                                   decision_at=args.decision_at, universe=args.symbol), sort_keys=True))
+    if args.ledger:
+        from lab import membership_ledger
+        with args.ledger.open("rb") as fp:
+            raw = fp.read(membership_ledger.MAX_BYTES + 1)
+        verified = membership_ledger.verify(raw, expected_sha256=args.sha256, index="SP500",
+                                            session=args.session, decision_at=args.decision_at,
+                                            universe=args.symbol)
+    else:
+        with args.receipt.open("rb") as fp:
+            raw = fp.read(MAX_BYTES + 1)
+        verified = verify_receipt(raw, expected_sha256=args.sha256, expected_session=args.session,
+                                  decision_at=args.decision_at, universe=args.symbol)
+    print(json.dumps(verified, sort_keys=True))
 
 
 if __name__ == "__main__":
