@@ -20,6 +20,7 @@ import numpy as np
 import pandas as pd
 
 from lab import metrics
+from lab.exit_policy_research import compare as compare_exits, add as add_exits, report as exit_report
 from lab.engine import Costs
 from lab.panel import Panel
 from lab.rules import Signals
@@ -363,6 +364,11 @@ def matched_close_exit_study(p: Panel, entries: pd.DataFrame, side=1, *, cost=.0
             "valid_paths":len(opens),"invalid_paths":int((~valid).sum()),"policies":[]}
     if not len(opens):
         return result
+    expanded={}
+    for h in holds:
+        for op,cl in zip(opens,closes):
+            add_exits(expanded,str(h),compare_exits(side*(cl[:h]/op[0]-1),side*(op[:h+1]/op[0]-1),cost))
+    result["expanded_policies_reference_only"]=exit_report(expanded)
     signed=side*(closes/opens[:,:1]-1)
     peaks=np.maximum.accumulate(np.maximum(signed,0),axis=1)
     rows=np.arange(len(opens))
