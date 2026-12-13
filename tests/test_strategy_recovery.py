@@ -23,3 +23,10 @@ class Recovery(unittest.TestCase):
         seed={"rows":[{"id":"H1","verdict":"REJECT","spec":{"rule":"rsi"},"params":{"_exit":0}}]}
         self.assertEqual(inventory(seed)[0]["status"],"QUEUED")
         self.assertEqual(seed["rows"][0]["verdict"],"REJECT")
+
+    def test_persistent_batch_skips_measured_and_retries_blocked(self):
+        from lab.strategy_recovery import select_batch,update_progress,extend_seed
+        q=[{"id":x,"status":"QUEUED","recovery_key":x} for x in ("A","B","C")]
+        state=update_progress({},[{"id":"A","recovery_key":"A","status":"MEASURED_EXPLORATORY"},{"id":"B","recovery_key":"B","status":"BLOCKED_EXECUTION"}])
+        self.assertEqual(select_batch(q,state),["C","B"])
+        self.assertEqual(extend_seed({"rows":[{"id":"A"}]},{"hypotheses":{"A":{"verdict":"REJECT"},"B":{"verdict":"WATCH"}}})["rows"][0],{"id":"A"})
