@@ -362,6 +362,12 @@ def validate(spec: dict, p: Panel, costs: Costs, train_years: float = 3.0, test_
                                                      getattr(p, "market", "") or "multi")
         except Exception as e:  # noqa: BLE001 - a diagnostic must never break a validation
             rep["protection"] = {"error": str(e)}
+    if studies:
+        from lab import stochastic_risk
+        try:
+            rep["stochastic_risk_diagnostic"] = stochastic_risk.diagnose(oos.to_numpy(), bars_per_year=ppy)
+        except (ValueError, ArithmeticError) as exc:
+            rep["stochastic_risk_diagnostic"] = {"status":"DIAGNOSTIC_UNAVAILABLE","reason":type(exc).__name__,"gate_effect":False}
     rep["verdict"], rep["reasons"] = verdict(rep)
     rep["research_cost_review"] = research_cost_review(rep)
     rep["targets"] = cand.targets(p, final_v)
