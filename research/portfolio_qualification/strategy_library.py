@@ -297,6 +297,15 @@ def catalog(api, previous=None, only='all', include_guardian=False):
                         a=selected["anchor"]
                         loc["checkpoint_kind"]="delta"
                         loc["anchor"]=release_locator(repo,"research-state-v1",a,generation.FULL.fullmatch(a["name"]).group(2),"eaverse_anchor")
+                    if selected["kind"]=="multipart":
+                        # Pin the manifest and only its referenced parts. No payload copied into index.
+                        with tempfile.TemporaryDirectory() as d:
+                            manifest=Path(d)/"manifest.json"
+                            download_eaverse_pin(api,loc,manifest)
+                            data=generation.multi.load_manifest(selected,manifest,2**63-1)
+                            pins=generation.multi.resolve_parts(data,selected["parts"])
+                        loc["checkpoint_kind"]="multipart"
+                        loc["parts"]=[release_locator(repo,"research-state-v1",a,generation.multi.PART.fullmatch(a["name"]).group(1),"eaverse_part") for a in pins.values()]
                     sources.append(loc)
                 panels=sorted((a for a in release["assets"] if PANEL.fullmatch(a["name"]) and a.get("state")=="uploaded"),key=lambda a:a["name"])
                 if not panels:project["errors"].append({"status":"NO_EAVERSE_PANEL"})
@@ -732,6 +741,14 @@ def scan(api,cat,search,repo='all',deep=False,asset=None,seconds=900,archive=Fal
                         if selected["kind"]!="delta" or selected["sha256"]!=loc["sha256"] or generation.FULL.fullmatch(a["name"]).group(2)!=a["sha256"]:
                             raise ValueError("EAVERSE_DELTA_CATALOG_PIN")
                         generation.restore_delta(selected,db,lambda item,path:download_eaverse_pin(api,pins[item["name"]],path),max_bytes=ev.available_bytes(db))
+                    elif loc.get("checkpoint_kind")=="multipart":
+                        from . import eaverse_generation as generation
+                        pins={x["name"]:x for x in [loc,*loc["parts"]]}
+                        if len(pins)!=1+len(loc["parts"]):raise ValueError("EAVERSE_MULTIPART_DUPLICATE_PIN")
+                        selected=generation.select([{"name":x["name"],"size":x["bytes"],"digest":"sha256:"+x["sha256"],"state":"uploaded"} for x in pins.values()])
+                        if selected["kind"]!="multipart" or selected["sha256"]!=loc["sha256"]:
+                            raise ValueError("EAVERSE_MULTIPART_CATALOG_PIN")
+                        generation.multi.restore_generation(selected,db,lambda item,path:download_eaverse_pin(api,pins[item["name"]],path),max_bytes=ev.available_bytes(db))
                     else:
                         archive=tmp/('checkpoint.sqlite.'+loc['name'].rsplit('.',1)[1]);download_eaverse_pin(api,loc,archive)
                         ev.expand_verified(archive,db,loc['sha256'])
