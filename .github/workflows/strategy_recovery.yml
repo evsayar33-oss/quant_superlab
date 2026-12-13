@@ -1,10 +1,10 @@
 name: Strategy recovery (isolated evidence)
 on:
   push:
-    branches: ['fix/strategy-recovery-*', 'fix/recovery-all-adapters-*', 'fix/recovery-bounded-storage-*', main]
-    paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', 'recovery_storage.py','tests/test_recovery_storage.py','.github/workflows/strategy_recovery.yml']
+    branches: ['fix/strategy-recovery-*', 'fix/recovery-all-adapters-*', 'fix/recovery-bounded-storage-*', 'fix/recovery-cold-publication-*', main]
+    paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', 'recovery_storage.py','tests/test_recovery_storage.py','recovery_cold.py','tests/test_recovery_cold.py','.github/workflows/strategy_recovery.yml']
   pull_request:
-    paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', 'recovery_storage.py','tests/test_recovery_storage.py','.github/workflows/strategy_recovery.yml']
+    paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', 'recovery_storage.py','tests/test_recovery_storage.py','recovery_cold.py','tests/test_recovery_cold.py','.github/workflows/strategy_recovery.yml']
   workflow_dispatch:
   schedule:
     - cron: '43 3 * * *'
@@ -27,6 +27,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s tests -p test_strategy_recovery.py -v
       - run: python -m unittest discover -s tests -p test_recovery_storage.py -v
+      - run: python -m unittest discover -s tests -p test_recovery_cold.py -v
       - name: Inventory
         run: python -m lab.strategy_recovery --inventory-only --output recovery-inventory.json
       - name: Open isolated durable evidence worktree
@@ -48,6 +49,11 @@ jobs:
           else
             python -m lab.strategy_recovery --pilot --output recovery-results.json
           fi
+      - name: Seal new recovery payloads outside Git history
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m recovery_cold --state "$RUNNER_TEMP/recovery-state/recovery-evidence" --worktree "$RUNNER_TEMP/recovery-state"
       - name: Publish durable receipts (never main)
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: |
