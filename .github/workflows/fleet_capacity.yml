@@ -1,0 +1,29 @@
+name: Fleet capacity coordination (read only)
+on:
+  schedule:
+    - cron: '41 7 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main, 'fix/guardian-fleet-*']
+    paths: ['scripts/fleet_capacity.py','scripts/test_fleet_capacity.py','.github/workflows/fleet_capacity.yml']
+  pull_request:
+    paths: ['scripts/fleet_capacity.py','scripts/test_fleet_capacity.py','.github/workflows/fleet_capacity.yml']
+permissions:
+  contents: read
+concurrency:
+  group: fleet-capacity-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test_fleet_capacity.py
+      - name: Coordinate public fleet from measured Guardian reports
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/fleet_capacity.py
