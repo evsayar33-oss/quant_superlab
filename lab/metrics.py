@@ -131,7 +131,7 @@ def dsr(r: pd.Series, n_trials: int, trial_sharpes: list[float] | None = None) -
 
 
 def summary(r: pd.Series, turnover: pd.Series | None = None, bench: pd.Series | None = None,
-            rf: pd.Series | None = None) -> dict:
+            rf: pd.Series | None = None, *, gross_weights: pd.Series | None = None) -> dict:
     r = r.dropna()
     v, cv = var_cvar(r)
     mdd = max_drawdown(r)
@@ -157,6 +157,14 @@ def summary(r: pd.Series, turnover: pd.Series | None = None, bench: pd.Series | 
         "psr": round(psr(r), 3),
         "time_in_market": None,
     }
+    # Gross held-weight snapshots, not intrabar fill or broker margin evidence.
+    if gross_weights is not None and len(r):
+        g = gross_weights.reindex(r.index).to_numpy(dtype=float)
+        if np.isfinite(g).all() and (g >= 0).all():
+            out["time_in_market"] = round(float((g > 0).mean()), 6)
+            out["mean_gross_exposure"] = round(float(g.mean()), 6)
+            out["mean_unallocated_notional_proxy"] = round(float(np.maximum(1 - g, 0).mean()), 6)
+            out["exposure_basis"] = "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN"
     if turnover is not None and len(turnover):
         out["turnover_ann"] = round(float(turnover.mean() * ann()), 2)
     if bench is not None:
