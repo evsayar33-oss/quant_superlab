@@ -205,10 +205,18 @@ def fetch_checkpoint(out):
         headers["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
     with urlopen(Request(url, headers=headers), timeout=30) as response:
         release = json.load(response)
-    assets = sorted((x for x in release["assets"] if NAME.fullmatch(x["name"]) and x.get("state") == "uploaded"), key=lambda x:x["name"])
-    if not assets:
-        raise ValueError("NO_SOURCE_CHECKPOINT")
-    asset = assets[-1]
+    from . import eaverse_generation as generation
+    selected=generation.select(release["assets"])
+    if selected is None:raise ValueError("NO_SOURCE_CHECKPOINT")
+    asset=selected["asset"]
+    if selected["kind"]=="delta":
+        def download(item,path):
+            size=item["size"]
+            if size>available_bytes(path):raise ValueError("SOURCE_COMPRESSED_DISK_CAPACITY")
+            with urlopen(Request(f"https://github.com/{REPO}/releases/download/research-state-v1/{item['name']}",headers={"User-Agent":"quant-superlab"}),timeout=120) as response,path.open("xb") as f:
+                if copy_bounded(response,f,size,"SOURCE_COMPRESSED_SIZE_MISMATCH")!=size:raise ValueError("SOURCE_COMPRESSED_SIZE_MISMATCH")
+        generation.restore_delta(selected,out,download,max_bytes=available_bytes(out))
+        return selected["sha256"]
     expected = NAME.fullmatch(asset["name"]).group(2)
     limit = min(MAX_RELEASE_ASSET_BYTES, available_bytes(out))
     size = asset.get('size')
