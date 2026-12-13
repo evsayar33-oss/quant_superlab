@@ -347,11 +347,13 @@ def validate(spec: dict, p: Panel, costs: Costs, train_years: float = 3.0, test_
             sig = cand._signals(p, final_v)
             es = RB.event_study(p, sig.entry_long, 1)
             eg = RB.exit_grid_study(p, sig.entry_long, 1, cost=2 * costs.per_turnover)
+            rep["studies"]["matched_close_exit_long"] = RB.matched_close_exit_study(p, sig.entry_long, 1, cost=2 * costs.per_turnover)
             rep["studies"]["event_study_long"] = es
             rep["studies"]["exit_grid_long"] = {k: v for k, v in eg.items() if k != "table"}
             rep["_exit_table"] = eg.get("table")
             if sig.entry_short is not None and cand.side != "long":
                 rep["studies"]["event_study_short"] = RB.event_study(p, sig.entry_short, -1)
+                rep["studies"]["matched_close_exit_short"] = RB.matched_close_exit_study(p, sig.entry_short, -1, cost=2 * costs.per_turnover)
         rep["studies"]["overlays"] = RB.overlays(oos, ppy)
     if studies and spec.get("protection_study", True):
         try:   # capital-protection diagnostic on the final variant's FULL history (covers more crises)
