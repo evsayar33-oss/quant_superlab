@@ -73,6 +73,7 @@ def nested_walk_forward(cand, panel, costs, stage1, runs, train_years=3.0,
     net_boundary_cost_adjustment = 0.0
     simulations = {}
     selected_bars = []
+    gross_parts = []
     column_names = panel.columns
 
     def held_at(key, at):
@@ -170,6 +171,11 @@ def nested_walk_forward(cand, panel, costs, stage1, runs, train_years=3.0,
         parts.append(sr)
         turnover_parts.append(to)
         selected_bars.append(pd.Series(key, index=test_index))
+        # Reuse selected model; never infer exposure from nonzero returns.
+        weights = simulations[key].weights.reindex(index=test_index, columns=column_names)
+        gross = weights.abs().sum(axis=1, min_count=len(column_names))
+        gross = gross.where(np.isfinite(gross))
+        gross_parts.append(gross)
         if isinstance(cand, CD.RuleCandidate) and not isinstance(trades, pd.DataFrame):
             raise ValueError("STRICT_OOS_MISSING_RULE_TRADE_LEDGER")
         train_sr = cache[key][0].reindex(index[a:t0])
@@ -230,6 +236,7 @@ def nested_walk_forward(cand, panel, costs, stage1, runs, train_years=3.0,
                                            if not fold_trades.empty else 0)
     return {
         "oos": oos, "turnover": turn,
+        "gross_weights": pd.concat(gross_parts) if gross_parts else pd.Series(dtype=float),
         "trades": fold_trades,
         "folds": logs,
         "cache": cache,

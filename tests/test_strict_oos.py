@@ -81,6 +81,9 @@ class StrictWalkForwardTests(unittest.TestCase):
         self.assertNotIn("B_exit2",out["folds"][0]["variant"])
         self.assertIn("A_exit2",out["cache"])
         self.assertTrue(out["complete"])
+        self.assertTrue(out["gross_weights"].index.equals(out["oos"].index))
+        self.assertEqual(out["gross_weights"].iloc[0], 1.0)
+        self.assertTrue(out["gross_weights"].isin([0.0, 1.0]).all())
 
     def test_count_ledger_only_for_selected_fold_closed_trades(self):
         _,p,first,data,mock_run = make_case(add_trades=True)
@@ -319,3 +322,16 @@ def test_base_cost_research_is_separate_from_machine_verdict():
     assert validation.research_cost_review(r)["status"] == "WATCH"
     r["oos_selection_provenance"]["independent_fold_count"] = 0
     assert validation.research_cost_review(r)["stress_2x_status"] == "INSUFFICIENT_EVIDENCE"
+
+
+def test_exposure_is_distinct_from_nonzero_returns():
+    from lab import metrics
+    idx = pd.date_range("2020-01-01", periods=4)
+    r = pd.Series([0., .01, 0., -.01], index=idx)
+    g = pd.Series([1., 0., .5, 2.], index=idx)
+    m = metrics.summary(r, gross_weights=g)
+    assert m["time_in_market"] == .75
+    assert m["mean_gross_exposure"] == .875
+    assert m["mean_unallocated_notional_proxy"] == .375
+    assert metrics.summary(r, gross_weights=g.iloc[:-1])["time_in_market"] is None
+    assert metrics.summary(r)["time_in_market"] is None
