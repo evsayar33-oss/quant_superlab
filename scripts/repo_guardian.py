@@ -538,7 +538,7 @@ def capacity_forecast(metrics, policy, previous, now):
             item.update(basis='MEASURED_DAILY_SCENARIOS', median_growth_bytes_per_day=round(rate),
                         stress_growth_bytes_per_day=round(stress),
                         projected_bytes={str(d): {'baseline': round(value+rate*d),
-                                                  'stress': round(value+stress*d)} for d in (7,30,90,365)})
+                                                  'stress': round(value+stress*d)} for d in (7,30,90,365,1095,1825)})
             limit = policy.get(key)
             if limit is not None:
                 item['days_to_warning_budget'] = 0 if value >= limit else round((limit-value)/rate,2) if rate else None
@@ -547,6 +547,27 @@ def capacity_forecast(metrics, policy, previous, now):
     return {'schema': 1, 'release_inventory_version': 1, 'samples': [{'observed_at': t.isoformat(), 'metrics': v} for t,v in samples],
             'forecasts': result}
 
+
+def preventive_capacity_plan(history):
+    """Measured multi-day scenarios, not billing quotas or permission to delete.
+    Extrapolation beyond the observation window is explicitly conditional.
+    """
+    plans={}
+    for key,row in history.get("forecasts",{}).items():
+        if row.get("basis")!="MEASURED_DAILY_SCENARIOS":continue
+        budget=row.get("warning_budget_bytes");current=row.get("current_bytes")
+        base=row.get("days_to_warning_budget");stress=row.get("stress_days_to_warning_budget")
+        if type(budget) is not int or type(current) is not int or current>=budget:continue
+        if base is not None and 0<base<=30:
+            priority="BASELINE_WITHIN_30_DAYS"
+        elif stress is not None and 0<stress<=14:
+            priority="STRESS_WITHIN_14_DAYS"
+        else:continue
+        plans[key]={"priority":priority,"baseline_days":base,"stress_days":stress,
+            "action":"INSPECT_GROWING_COMPONENT_AND_PREPARE_VERIFIED_CAPACITY_CHANGE",
+            "destructive_action_authorized":False}
+    return {"schema":1,"scenario_only":True,"forecast_horizons_days":[7,30,90,365,1095,1825],
+            "account_quota_verified":False,"items":plans}
 
 def threshold_alerts(metrics, policy, previous, now):
     alerts = []
@@ -925,13 +946,21 @@ def native_evidence_health(repo, branch, previous, now, start):
         row=native_contract_receipt(repo,branch,now)
     except Exception as exc:
         # Transport/permissions/missing evidence are never represented as fresh.
+        streak=old.get("unverified_streak",0)
         return {"schema":1,"status":"UNVERIFIED","reason":type(exc).__name__,
+                "unverified_streak":min(1000,streak+1) if type(streak) is int and streak>=0 else 1,
                 "last_verified":old.get("last_verified"),"research_effectiveness_verified":False,"trade_authorized":False}
     last=old.get("last_verified")
     progress="FIRST_VERIFIED_RECEIPT"
     if isinstance(last,dict):
         progress="UNCHANGED_RECEIPT" if last.get("receipt_pin")==row["receipt_pin"] else "NEW_RECEIPT"
     row["publication_progress"]=progress
+    before=last.get("source_counts",{}) if isinstance(last,dict) else {}
+    row["counter_deltas"]={k:v-before[k] for k,v in row["source_counts"].items()
+                           if type(before.get(k)) is int}
+    # A reset, archival compaction or no new market session is not an error.
+    # These are descriptive differences, never a proof of profitability.
+    row["unverified_streak"]=0
     row["last_verified"]={k:row[k] for k in ("receipt_pin","observed_at","status","source_counts")}
     return row
 
@@ -1064,10 +1093,13 @@ def audit(repo, apply=False, archive=True):
     native=native_evidence_health(repo,branch,previous,now,start)
     if native is not None:
         report["native_evidence_health"]=native
-        if native["status"] in ("SOURCE_REPORTED_FAILURE","STALE_RECEIPT"):
+        if native["status"] in ("SOURCE_REPORTED_FAILURE","STALE_RECEIPT") or native.get("unverified_streak",0)>=2:
             alerts.append("Native research receipt: "+native["status"])
     report["capacity_history"] = capacity_forecast(metrics, limits, previous, now)
     alerts.extend(threshold_alerts(metrics, limits, previous, now))
+    report["preventive_capacity"]=preventive_capacity_plan(report["capacity_history"])
+    for key,row in report["preventive_capacity"]["items"].items():
+        alerts.append(f"{key}: {row['priority']} (measured multi-day scenario)")
     last_commit = utc(head["commit"]["committer"]["date"])
     report["default_branch_commit_age_days"] = max(0, (now - last_commit).days)
     if not metadata["private"] and (now - last_commit).days >= 30:
