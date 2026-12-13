@@ -1,0 +1,1932 @@
+{
+  "source_commit": "aadd52e3928d4d32110a336e8fe334a25be38ae8",
+  "source_registry_blob": "ca466eb7d5506d22075e7190dc1392df8325835e",
+  "rows": [
+    {
+      "id": "H001",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS MaxDD -0.5099 worse than -0.45 (local or USD)",
+        "PBO missing or > 0.5 for multiple trials"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H001",
+        "strategy": "xs_momentum",
+        "universe": "bist30",
+        "for_system": "bist_orderflow_quant",
+        "start": "2012-01-01",
+        "status": "active"
+      },
+      "params": {
+        "lookback": 126,
+        "skip": 0,
+        "top_n": 3
+      },
+      "variant": "xs_momentum|lookback=126,skip=0,top_n=3",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 18
+    },
+    {
+      "id": "H002",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS Sharpe (USD, excess of US T-bill) 0.128 < 0.5",
+        "OOS MaxDD -0.5503 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H002",
+        "strategy": "low_vol",
+        "universe": "bist30",
+        "for_system": "bist_shock_quant",
+        "start": "2012-01-01",
+        "status": "active"
+      },
+      "params": {
+        "lookback": 126,
+        "top_n": 10
+      },
+      "variant": "low_vol|lookback=126,top_n=10",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 6
+    },
+    {
+      "id": "H003",
+      "verdict": "REJECT",
+      "reasons": [
+        "OOS Sharpe (USD, excess of US T-bill) -0.05 < 0.5",
+        "OOS MaxDD -0.6959 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H003",
+        "strategy": "st_reversal",
+        "universe": "bist30",
+        "for_system": "bist_shock_quant",
+        "start": "2012-01-01",
+        "status": "active"
+      },
+      "params": {
+        "lookback": 5,
+        "top_n": 5
+      },
+      "variant": "st_reversal|lookback=5,top_n=5",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 6
+    },
+    {
+      "id": "H004",
+      "verdict": "REJECT",
+      "reasons": [
+        "OOS Sharpe (USD, excess of US T-bill) -0.756 < 0.5",
+        "OOS MaxDD -0.9012 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H004",
+        "strategy": "turn_of_month",
+        "universe": "bist_index",
+        "for_system": "bist_orderflow_quant",
+        "start": "2010-01-01",
+        "status": "active"
+      },
+      "params": {
+        "days_before": 2,
+        "days_after": 4
+      },
+      "variant": "turn_of_month|days_before=2,days_after=4",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 9
+    },
+    {
+      "id": "H006",
+      "verdict": "WATCH",
+      "reasons": [
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H006",
+        "strategy": "dual_momentum",
+        "universe": "global_assets",
+        "for_system": "macro-model",
+        "start": "2008-01-01",
+        "status": "active"
+      },
+      "params": {
+        "lookback": 252,
+        "top_n": 1
+      },
+      "variant": "dual_momentum|lookback=252,top_n=1",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 6
+    },
+    {
+      "id": "H007",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS Sharpe (excess of T-bill) 0.329 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H007",
+        "strategy": "ts_momentum",
+        "universe": "us_sectors",
+        "for_system": "sp500_shock_quant",
+        "start": "2010-01-01",
+        "status": "active"
+      },
+      "params": {
+        "lookback": 252,
+        "vol_target": 0.1
+      },
+      "variant": "ts_momentum|lookback=252,vol_target=0.1",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 6
+    },
+    {
+      "id": "H008",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.197 < 0.9 (luck not excluded after 370 trials)",
+        "OOS Sharpe (excess of T-bill) 0.328 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H008",
+        "rule": "rsi_reversal",
+        "universe": "sp_megacap",
+        "for_system": "us_f1_bot",
+        "start": "2010-01-01",
+        "filters": [
+          "trend_sma200",
+          "regime_bench200"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "n": 28,
+        "lo": 35,
+        "exit": 70,
+        "_filter": "trend_sma200",
+        "_exit": 0,
+        "_size": 1
+      },
+      "variant": "rsi_reversal|n=28,lo=35,exit=70|f=trend_sma200|x=signal_only|size=atr_risk0.005",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 370
+    },
+    {
+      "id": "H009",
+      "verdict": "REJECT",
+      "reasons": [
+        "OOS too short (2.91y < 3.0y)",
+        "DSR 0.215 < 0.9 (luck not excluded after 6 trials)",
+        "OOS Sharpe (excess of T-bill) -1.008 < 0.5",
+        "bootstrap P(SR>0) 0.215 < 0.85",
+        "only 33% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H009",
+        "strategy": "ts_momentum",
+        "universe": "crypto_major",
+        "for_system": "karma_perp_bot",
+        "start": "2020-01-01",
+        "status": "active"
+      },
+      "params": {
+        "lookback": 126,
+        "vol_target": 0.1
+      },
+      "variant": "ts_momentum|lookback=126,vol_target=0.1",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 6
+    },
+    {
+      "id": "H010",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS Sharpe (USD, excess of US T-bill) 0.468 < 0.5",
+        "OOS MaxDD -0.5104 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H010",
+        "strategy": "high_52w",
+        "universe": "bist30",
+        "for_system": "bist_orderflow_quant",
+        "start": "2012-01-01",
+        "status": "active"
+      },
+      "params": {
+        "top_n": 10
+      },
+      "variant": "high_52w|top_n=10",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 3
+    },
+    {
+      "id": "H011",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.698 < 0.9 (luck not excluded after 445 trials)",
+        "OOS Sharpe (USD, excess of US T-bill) -1.014 < 0.5",
+        "OOS MaxDD -0.8781 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H011",
+        "rule": "rsi_reversal",
+        "universe": "bist30",
+        "for_system": "bist_shock_quant",
+        "start": "2012-01-01",
+        "filters": [
+          "none",
+          "trend_sma200",
+          "regime_bench200"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "n": 14,
+        "lo": 30,
+        "exit": 70,
+        "_filter": "trend_sma200",
+        "_exit": 0,
+        "_size": 0
+      },
+      "variant": "rsi_reversal|n=14,lo=30,exit=70|f=trend_sma200|x=signal_only",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 445
+    },
+    {
+      "id": "H012",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.891 < 0.9 (luck not excluded after 186 trials)",
+        "OOS Sharpe (USD, excess of US T-bill) -1.375 < 0.5",
+        "OOS MaxDD -0.9308 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H012",
+        "rule": "wavetrend_reversal",
+        "universe": "bist30",
+        "for_system": "bist_orderflow_quant",
+        "start": "2012-01-01",
+        "filters": [
+          "none",
+          "trend_sma200",
+          "volume_confirm"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "n1": 12,
+        "n2": 21,
+        "lo": -40,
+        "_filter": "trend_sma200",
+        "_exit": 0,
+        "_size": 1
+      },
+      "variant": "wavetrend_reversal|n1=12,n2=21,lo=-40|f=trend_sma200|x=signal_only|size=atr_risk0.005",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 186
+    },
+    {
+      "id": "H013",
+      "verdict": "REJECT",
+      "reasons": [
+        "OOS Sharpe (USD, excess of US T-bill) -0.624 < 0.5",
+        "OOS MaxDD -0.7862 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H013",
+        "rule": "supertrend_flip",
+        "universe": "bist30",
+        "for_system": "bist_orderflow_quant",
+        "start": "2012-01-01",
+        "filters": [
+          "none",
+          "adx20",
+          "regime_bench200"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "cfg": [
+          10,
+          3
+        ],
+        "_filter": "none",
+        "_exit": 0,
+        "_size": 0
+      },
+      "variant": "supertrend_flip|cfg=(10, 3.0)|f=none|x=signal_only",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 75
+    },
+    {
+      "id": "H014",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS Sharpe (USD, excess of US T-bill) 0.201 < 0.5",
+        "OOS MaxDD -0.5822 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H014",
+        "rule": "donchian_breakout",
+        "universe": "bist30",
+        "for_system": "bist_orderflow_quant",
+        "start": "2012-01-01",
+        "filters": [
+          "none",
+          "volume_confirm",
+          "regime_bench200"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "entry": 40,
+        "exit": 10,
+        "_filter": "volume_confirm",
+        "_exit": 0,
+        "_size": 1
+      },
+      "variant": "donchian_breakout|entry=40,exit=10|f=volume_confirm|x=signal_only|size=atr_risk0.005",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 74
+    },
+    {
+      "id": "H015",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS MaxDD -0.5277 worse than -0.45 (local or USD)"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H015",
+        "strategy": "qvm_composite",
+        "universe": "bist30",
+        "for_system": "bist_orderflow_quant",
+        "start": "2012-01-01",
+        "status": "active"
+      },
+      "params": {
+        "top_n": 5,
+        "w_value": 0.5,
+        "w_mom": 0.2
+      },
+      "variant": "qvm_composite|top_n=5,w_value=0.5,w_mom=0.2",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 18
+    },
+    {
+      "id": "H016",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS MaxDD -0.5189 worse than -0.45 (local or USD)"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H016",
+        "strategy": "value_ep",
+        "universe": "bist30",
+        "for_system": "bist_shock_quant",
+        "start": "2012-01-01",
+        "status": "active"
+      },
+      "params": {
+        "top_n": 10,
+        "freq": "ME"
+      },
+      "variant": "value_ep|top_n=10,freq=ME",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 6
+    },
+    {
+      "id": "H017",
+      "verdict": "REJECT",
+      "reasons": [
+        "OOS Sharpe (USD, excess of US T-bill) -0.371 < 0.5",
+        "OOS MaxDD -0.7632 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H017",
+        "rule": "volume_breakout",
+        "universe": "bist30",
+        "for_system": "bist_orderflow_quant",
+        "start": "2012-01-01",
+        "filters": [
+          "none",
+          "trend_sma200"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "n": 50,
+        "rv": 2,
+        "_filter": "trend_sma200",
+        "_exit": 0,
+        "_size": 2
+      },
+      "variant": "volume_breakout|n=50,rv=2.0|f=trend_sma200|x=signal_only|size=atr_risk0.01",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 57
+    },
+    {
+      "id": "H018",
+      "verdict": "WATCH",
+      "reasons": [
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO 0.688 > 0.5 (variant selection is overfit)"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H018",
+        "strategy": "magic_formula",
+        "universe": "sp_megacap",
+        "for_system": "us_f1_bot",
+        "start": "2011-01-01",
+        "status": "active"
+      },
+      "params": {
+        "top_n": 10,
+        "freq": "QE",
+        "_overlay": "eqma_s"
+      },
+      "variant": "magic_formula|top_n=10,freq=QE|overlay=eqma_s",
+      "data_end": "2026-10-16 00:00:00",
+      "n_trials": 20
+    },
+    {
+      "id": "H019",
+      "verdict": "WATCH",
+      "reasons": [
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p 0.948 > 0.1 (best variant may be data-mined)"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H019",
+        "strategy": "piotroski_f",
+        "universe": "sp_megacap",
+        "for_system": "us_f1_bot",
+        "start": "2011-01-01",
+        "status": "active"
+      },
+      "params": {
+        "top_n": 5,
+        "freq": "QE"
+      },
+      "variant": "piotroski_f|top_n=5,freq=QE",
+      "data_end": "2026-10-16 00:00:00",
+      "n_trials": 20
+    },
+    {
+      "id": "H020",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.253 < 0.9 (luck not excluded after 109 trials)",
+        "OOS Sharpe (excess of T-bill) 0.034 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H020",
+        "rule": "bollinger_reversion",
+        "universe": "sp_megacap",
+        "for_system": "sp500_shock_quant",
+        "start": "2010-01-01",
+        "filters": [
+          "trend_sma200",
+          "low_vol"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "n": 30,
+        "k": 1.5,
+        "_filter": "low_vol",
+        "_exit": 0,
+        "_size": 2
+      },
+      "variant": "bollinger_reversion|n=30,k=1.5|f=low_vol|x=signal_only|size=atr_risk0.01",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 109
+    },
+    {
+      "id": "H021",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.804 < 0.9 (luck not excluded after 57 trials)",
+        "OOS Sharpe (excess of T-bill) 0.25 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H021",
+        "rule": "ibs_reversion",
+        "universe": "us_sectors",
+        "for_system": "sp500_shock_quant",
+        "start": "2010-01-01",
+        "filters": [
+          "none",
+          "trend_sma200"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "lo": 0.3,
+        "hi": 0.8,
+        "_filter": "none",
+        "_exit": 0,
+        "_size": 0
+      },
+      "variant": "ibs_reversion|lo=0.3,hi=0.8|f=none|x=signal_only",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 57
+    },
+    {
+      "id": "H022",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.117 < 0.9 (luck not excluded after 95 trials)",
+        "OOS Sharpe (excess of T-bill) -0.304 < 0.5",
+        "bootstrap P(SR>0) 0.565 < 0.85",
+        "only 53% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H022",
+        "rule": "macd_cross",
+        "universe": "global_assets",
+        "for_system": "macro-model",
+        "start": "2008-01-01",
+        "filters": [
+          "none",
+          "trend_sma200"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "cfg": [
+          5,
+          35,
+          5
+        ],
+        "zero_filter": true,
+        "_filter": "none",
+        "_exit": 0,
+        "_size": 0
+      },
+      "variant": "macd_cross|cfg=(5, 35, 5),zero_filter=True|f=none|x=signal_only",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 95
+    },
+    {
+      "id": "H023",
+      "verdict": "REJECT",
+      "reasons": [
+        "OOS too short (2.91y < 3.0y)",
+        "DSR 0.343 < 0.9 (luck not excluded after 25 trials)",
+        "OOS Sharpe (excess of T-bill) 0.34 < 0.5",
+        "bootstrap P(SR>0) 0.805 < 0.85",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H023",
+        "rule": "supertrend_flip",
+        "universe": "crypto_major",
+        "for_system": "karma_perp_bot",
+        "start": "2020-01-01",
+        "filters": [
+          "none",
+          "adx20"
+        ],
+        "side": "both",
+        "status": "active"
+      },
+      "params": {
+        "cfg": [
+          7,
+          2
+        ],
+        "_filter": "none",
+        "_exit": 0,
+        "_size": 1
+      },
+      "variant": "supertrend_flip|cfg=(7, 2.0)|f=none|x=signal_only|size=atr_risk0.005",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 25
+    },
+    {
+      "id": "H024",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.652 < 0.9 (luck not excluded after 61 trials)",
+        "OOS Sharpe (excess of T-bill) 0.228 < 0.5",
+        "bootstrap P(SR>0) 0.725 < 0.85",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H024",
+        "rule": "donchian_breakout",
+        "universe": "crypto_major",
+        "for_system": "karma_perp_bot",
+        "start": "2020-01-01",
+        "filters": [
+          "none",
+          "volume_confirm"
+        ],
+        "side": "both",
+        "train_years": 2,
+        "test_months": 3,
+        "status": "active"
+      },
+      "params": {
+        "entry": 55,
+        "exit": 20,
+        "_filter": "volume_confirm",
+        "_exit": 0,
+        "_size": 1
+      },
+      "variant": "donchian_breakout|entry=55,exit=20|f=volume_confirm|x=signal_only|size=atr_risk0.005",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 61
+    },
+    {
+      "id": "H025",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.031 < 0.9 (luck not excluded after 24 trials)",
+        "OOS Sharpe (USD, excess of US T-bill) -1.513 < 0.5",
+        "OOS MaxDD -0.9469 worse than -0.45 (local or USD)",
+        "bootstrap P(SR>0) 0.357 < 0.85",
+        "only 55% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H025",
+        "strategy": "pairs_zscore",
+        "universe": "bist_banks",
+        "for_system": "bist_shock_quant",
+        "start": "2012-01-01",
+        "status": "active"
+      },
+      "params": {
+        "form": 126,
+        "entry_z": 1.5,
+        "min_corr": 0.6,
+        "hedge": "ratio"
+      },
+      "variant": "pairs_zscore|form=126,entry_z=1.5,min_corr=0.6,hedge=ratio",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 24
+    },
+    {
+      "id": "H026",
+      "verdict": "WATCH",
+      "reasons": [
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO 0.878 > 0.5 (variant selection is overfit)",
+        "Reality Check p 0.676 > 0.1 (best variant may be data-mined)"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H026",
+        "strategy": "ml_ridge_rank",
+        "universe": "sp_megacap",
+        "for_system": "global_momentum_quant",
+        "start": "2010-01-01",
+        "status": "active"
+      },
+      "params": {
+        "train_months": 36,
+        "alpha": 1,
+        "top_n": 10,
+        "_overlay": "eqma_s"
+      },
+      "variant": "ml_ridge_rank|train_months=36,alpha=1.0,top_n=10|overlay=eqma_s",
+      "data_end": "2026-10-16 00:00:00",
+      "n_trials": 22
+    },
+    {
+      "id": "H027",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.867 < 0.9 (luck not excluded after 12 trials)",
+        "OOS Sharpe (excess of T-bill) 0.391 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H027",
+        "strategy": "macro_risk_switch",
+        "universe": "global_assets",
+        "for_system": "macro-model",
+        "start": "2008-01-01",
+        "status": "active"
+      },
+      "params": {
+        "vix_max": 30,
+        "use_curve": false,
+        "trend_n": 100
+      },
+      "variant": "macro_risk_switch|vix_max=30,use_curve=False,trend_n=100",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 12
+    },
+    {
+      "id": "H028",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.018 < 0.9 (luck not excluded after 290 trials)",
+        "OOS Sharpe (excess of T-bill) 0.053 < 0.5",
+        "only 25% of OOS years positive",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H028",
+        "rule": "rsi_reversal",
+        "universe": "crypto_major",
+        "timeframe": "4h",
+        "for_system": "karma_perp_bot",
+        "start": "2021-01-01",
+        "filters": [
+          "none",
+          "htf_week_sma10"
+        ],
+        "side": "both",
+        "train_years": 1.5,
+        "test_months": 3,
+        "status": "active"
+      },
+      "params": {
+        "n": 7,
+        "lo": 20,
+        "exit": 60,
+        "_filter": "htf_week_sma10",
+        "_exit": 0,
+        "_size": 0
+      },
+      "variant": "rsi_reversal|n=7,lo=20,exit=60|f=htf_week_sma10|x=signal_only",
+      "data_end": "2026-12-12 16:00:00",
+      "n_trials": 290
+    },
+    {
+      "id": "H029",
+      "verdict": "REJECT",
+      "reasons": [
+        "OOS Sharpe (USD, excess of US T-bill) -0.098 < 0.5",
+        "OOS MaxDD -0.6417 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H029",
+        "rule": "supertrend_flip",
+        "universe": "bist30",
+        "timeframe": "1w",
+        "for_system": "bist_orderflow_quant",
+        "start": "2010-01-01",
+        "filters": [
+          "none",
+          "usdtry_calm"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "cfg": [
+          10,
+          2
+        ],
+        "_filter": "usdtry_calm",
+        "_exit": 0,
+        "_size": 0
+      },
+      "variant": "supertrend_flip|cfg=(10, 2.0)|f=usdtry_calm|x=signal_only",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 60
+    },
+    {
+      "id": "H030",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.408 < 0.9 (luck not excluded after 20 trials)",
+        "OOS Sharpe (excess of T-bill) -0.044 < 0.5",
+        "bootstrap P(SR>0) 0.832 < 0.85",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p 1.0 > 0.1 (best variant may be data-mined)"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H030",
+        "strategy": "post_report_drift",
+        "universe": "us_largecap_100",
+        "for_system": "us_f1_bot",
+        "start": "2011-01-01",
+        "status": "active"
+      },
+      "params": {
+        "hold": 63,
+        "min_react": 0
+      },
+      "variant": "post_report_drift|hold=63,min_react=0.0",
+      "data_end": "2026-10-16 00:00:00",
+      "n_trials": 20
+    },
+    {
+      "id": "H031",
+      "verdict": "REJECT",
+      "reasons": [
+        "OOS Sharpe (USD, excess of US T-bill) -0.35 < 0.5",
+        "OOS MaxDD -0.8567 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H031",
+        "strategy": "usdtry_hedge_switch",
+        "universe": "bist_index",
+        "for_system": "macro-model",
+        "start": "2010-01-01",
+        "status": "active"
+      },
+      "params": {
+        "n": 20,
+        "thr": 0.03
+      },
+      "variant": "usdtry_hedge_switch|n=20,thr=0.03",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 4
+    },
+    {
+      "id": "H032",
+      "verdict": "REJECT",
+      "reasons": [
+        "OOS too short (2.92y < 3.0y)",
+        "DSR 0.203 < 0.9 (luck not excluded after 56 trials)",
+        "OOS Sharpe (excess of T-bill) 0.101 < 0.5",
+        "bootstrap P(SR>0) 0.76 < 0.85",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H032",
+        "rule": "donchian_breakout",
+        "universe": "crypto_major",
+        "timeframe": "1h",
+        "for_system": "karma_perp_bot",
+        "start": "2022-01-01",
+        "filters": [
+          "none",
+          "htf_week_sma10"
+        ],
+        "side": "both",
+        "train_years": 1,
+        "test_months": 2,
+        "status": "active"
+      },
+      "params": {
+        "entry": 20,
+        "exit": 20,
+        "_filter": "htf_week_sma10",
+        "_exit": 0,
+        "_size": 2
+      },
+      "variant": "donchian_breakout|entry=20,exit=20|f=htf_week_sma10|x=signal_only|size=atr_risk0.01",
+      "data_end": "2026-12-12 19:00:00",
+      "n_trials": 56
+    },
+    {
+      "id": "H033",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.712 < 0.9 (luck not excluded after 6 trials)",
+        "OOS Sharpe (excess of T-bill) 0.003 < 0.5",
+        "bootstrap P(SR>0) 0.842 < 0.85",
+        "only 46% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H033",
+        "strategy": "ts_momentum",
+        "universe": "metals_etf",
+        "for_system": "metals",
+        "start": "2010-01-01",
+        "status": "active"
+      },
+      "params": {
+        "lookback": 252,
+        "vol_target": 0.15
+      },
+      "variant": "ts_momentum|lookback=252,vol_target=0.15",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 6
+    },
+    {
+      "id": "H034",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.058 < 0.9 (luck not excluded after 114 trials)",
+        "OOS Sharpe (excess of T-bill) -0.402 < 0.5",
+        "OOS MaxDD -0.4505 worse than -0.45 (local or USD)",
+        "bootstrap P(SR>0) 0.147 < 0.85",
+        "only 27% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H034",
+        "rule": "donchian_breakout",
+        "universe": "metals",
+        "for_system": "metals",
+        "start": "2008-01-01",
+        "filters": [
+          "none",
+          "trend_sma200",
+          "vix_below_25"
+        ],
+        "side": "both",
+        "status": "active"
+      },
+      "params": {
+        "entry": 100,
+        "exit": 20,
+        "_filter": "vix_below_25",
+        "_exit": 0,
+        "_size": 4
+      },
+      "variant": "donchian_breakout|entry=100,exit=20|f=vix_below_25|x=signal_only|size=vol0.1",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 114
+    },
+    {
+      "id": "H035",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.612 < 0.9 (luck not excluded after 55 trials)",
+        "OOS Sharpe (excess of T-bill) 0.078 < 0.5",
+        "bootstrap P(SR>0) 0.811 < 0.85",
+        "only 50% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1",
+        "only 29 genuine fold-closed OOS trades (< 30)"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H035",
+        "rule": "supertrend_flip",
+        "universe": "metals",
+        "timeframe": "1w",
+        "for_system": "metals",
+        "start": "2005-01-01",
+        "filters": [
+          "none",
+          "curve_normal"
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "cfg": [
+          20,
+          4
+        ],
+        "_filter": "none",
+        "_exit": 0,
+        "_size": 4
+      },
+      "variant": "supertrend_flip|cfg=(20, 4.0)|f=none|x=signal_only|size=vol0.1",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 55
+    },
+    {
+      "id": "H036",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.166 < 0.9 (luck not excluded after 24 trials)",
+        "OOS Sharpe (excess of T-bill) -0.359 < 0.5",
+        "bootstrap P(SR>0) 0.718 < 0.85",
+        "only 54% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H036",
+        "strategy": "pairs_zscore",
+        "universe": "metals_etf",
+        "for_system": "metals",
+        "start": "2010-01-01",
+        "status": "active"
+      },
+      "params": {
+        "form": 252,
+        "entry_z": 2,
+        "min_corr": 0.8,
+        "hedge": "ratio"
+      },
+      "variant": "pairs_zscore|form=252,entry_z=2.0,min_corr=0.8,hedge=ratio",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 24
+    },
+    {
+      "id": "H037",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.0 < 0.9 (luck not excluded after 7405 trials)",
+        "OOS Sharpe (excess of T-bill) -0.769 < 0.5",
+        "bootstrap P(SR>0) 0.259 < 0.85",
+        "only 46% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H037",
+        "rule": "rsi_reversal",
+        "universe": "metals_etf",
+        "for_system": "metals",
+        "start": "2010-01-01",
+        "filters": [
+          "trend_sma200",
+          "htf_week_sma30"
+        ],
+        "side": "long",
+        "confirm": "macd_cross",
+        "confirm_within": [
+          0,
+          3,
+          5
+        ],
+        "status": "active"
+      },
+      "params": {
+        "n": 3,
+        "lo": 30,
+        "exit": 70,
+        "_filter": "htf_week_sma30",
+        "_exit": 0,
+        "_size": 3,
+        "_cparams": {
+          "cfg": [
+            6,
+            13,
+            4
+          ],
+          "zero_filter": true
+        },
+        "_cwithin": 0
+      },
+      "variant": "rsi_reversal+macd_cross|n=3,lo=30,exit=70|f=htf_week_sma30|x=signal_only|confirm=cfg=(6, 13, 4),zero_filter=True,within=0|size=atr_risk0.02",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 7405
+    },
+    {
+      "id": "H038",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.824 < 0.9 (luck not excluded after 6 trials)",
+        "OOS Sharpe (excess of T-bill) 0.296 < 0.5",
+        "OOS MaxDD -0.5552 worse than -0.45 (local or USD)",
+        "only 54% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H038",
+        "strategy": "dual_momentum",
+        "universe": "metals_etf",
+        "for_system": "metals",
+        "start": "2010-01-01",
+        "status": "active"
+      },
+      "params": {
+        "lookback": 252,
+        "top_n": 5
+      },
+      "variant": "dual_momentum|lookback=252,top_n=5",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 6
+    },
+    {
+      "id": "H039",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.61 < 0.9 (luck not excluded after 12 trials)",
+        "OOS Sharpe (excess of T-bill) 0.138 < 0.5",
+        "bootstrap P(SR>0) 0.794 < 0.85",
+        "only 46% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H039",
+        "strategy": "macro_risk_switch",
+        "universe": "metals_etf",
+        "for_system": "metals",
+        "start": "2010-01-01",
+        "status": "active"
+      },
+      "params": {
+        "vix_max": 25,
+        "use_curve": true,
+        "trend_n": 100
+      },
+      "variant": "macro_risk_switch|vix_max=25,use_curve=True,trend_n=100",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 12
+    },
+    {
+      "id": "H040",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.238 < 0.9 (luck not excluded after 3 trials)",
+        "OOS Sharpe (excess of T-bill) -0.189 < 0.5",
+        "OOS MaxDD -0.4554 worse than -0.45 (local or USD)",
+        "bootstrap P(SR>0) 0.344 < 0.85",
+        "only 40% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H040",
+        "strategy": "real_yield_switch",
+        "universe": "metals_etf",
+        "for_system": "metals",
+        "start": "2008-01-01",
+        "status": "active"
+      },
+      "params": {
+        "n": 200
+      },
+      "variant": "real_yield_switch|n=200",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 3
+    },
+    {
+      "id": "H041",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.58 < 0.9 (luck not excluded after 3 trials)",
+        "OOS Sharpe (excess of T-bill) -0.0 < 0.5",
+        "bootstrap P(SR>0) 0.657 < 0.85",
+        "only 33% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H041",
+        "strategy": "dxy_metal_switch",
+        "universe": "metals_etf",
+        "for_system": "metals",
+        "start": "2008-01-01",
+        "status": "active"
+      },
+      "params": {
+        "n": 200
+      },
+      "variant": "dxy_metal_switch|n=200",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 3
+    },
+    {
+      "id": "H042",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.499 < 0.9 (luck not excluded after 18 trials)",
+        "OOS Sharpe (excess of T-bill) 0.137 < 0.5",
+        "OOS MaxDD -0.5353 worse than -0.45 (local or USD)",
+        "bootstrap P(SR>0) 0.812 < 0.85",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H042",
+        "strategy": "gold_silver_ratio",
+        "universe": "metals_etf",
+        "for_system": "metals",
+        "start": "2008-01-01",
+        "status": "active"
+      },
+      "params": {
+        "z_n": 126,
+        "entry": 1,
+        "neutral": "flat"
+      },
+      "variant": "gold_silver_ratio|z_n=126,entry=1.0,neutral=flat",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 18
+    },
+    {
+      "id": "H043",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.881 < 0.9 (luck not excluded after 3 trials)",
+        "OOS Sharpe (excess of T-bill) 0.27 < 0.5",
+        "OOS MaxDD -0.5352 worse than -0.45 (local or USD)",
+        "only 46% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H043",
+        "strategy": "copper_gold_rotation",
+        "universe": "metals_etf",
+        "for_system": "metals",
+        "start": "2010-01-01",
+        "status": "active"
+      },
+      "params": {
+        "n": 200
+      },
+      "variant": "copper_gold_rotation|n=200",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 3
+    },
+    {
+      "id": "H044",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.766 < 0.9 (luck not excluded after 9 trials)",
+        "OOS Sharpe (excess of T-bill) 0.127 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H044",
+        "strategy": "cot_contrarian",
+        "universe": "metals",
+        "for_system": "metals",
+        "start": "2008-01-01",
+        "status": "active"
+      },
+      "params": {
+        "look": 156,
+        "thr": 1.5
+      },
+      "variant": "cot_contrarian|look=156,thr=1.5",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 9
+    },
+    {
+      "id": "H045",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.889 < 0.9 (luck not excluded after 4 trials)",
+        "OOS Sharpe (excess of T-bill) 0.216 < 0.5",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H045",
+        "strategy": "cot_commercial_follow",
+        "universe": "metals",
+        "for_system": "metals",
+        "start": "2008-01-01",
+        "status": "active"
+      },
+      "params": {
+        "look": 156,
+        "thr": 0.5
+      },
+      "variant": "cot_commercial_follow|look=156,thr=0.5",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 4
+    },
+    {
+      "id": "H046",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.742 < 0.9 (luck not excluded after 20 trials)",
+        "OOS Sharpe (excess of T-bill) 0.127 < 0.5",
+        "only 52% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO 0.798 > 0.5 (variant selection is overfit)",
+        "Reality Check p 0.996 > 0.1 (best variant may be data-mined)"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H046",
+        "strategy": "ts_seasonality",
+        "universe": "metals",
+        "for_system": "metals",
+        "start": "2000-01-01",
+        "status": "active"
+      },
+      "params": {
+        "years": 5,
+        "thr": 0.005,
+        "_overlay": "vt20"
+      },
+      "variant": "ts_seasonality|years=5,thr=0.005|overlay=vt20",
+      "data_end": "2026-10-16 00:00:00",
+      "n_trials": 20
+    },
+    {
+      "id": "H048",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS Sharpe (excess of T-bill) 0.469 < 0.5",
+        "OOS MaxDD -0.519 worse than -0.45 (local or USD)",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H048",
+        "strategy": "st_reversal",
+        "universe": "metals_etf",
+        "timeframe": "1w",
+        "for_system": "metals",
+        "start": "2008-01-01",
+        "status": "active"
+      },
+      "params": {
+        "lookback": 5,
+        "top_n": 3
+      },
+      "variant": "st_reversal|lookback=5,top_n=3",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 6
+    },
+    {
+      "id": "H049",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS Sharpe (excess of T-bill) 0.475 < 0.5"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H049",
+        "strategy": "st_reversal",
+        "universe": "metals_etf",
+        "for_system": "metals",
+        "start": "2008-01-01",
+        "status": "active"
+      },
+      "params": {
+        "lookback": 21,
+        "top_n": 3
+      },
+      "variant": "st_reversal|lookback=21,top_n=3",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 6
+    },
+    {
+      "id": "H050",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.82 < 0.9 (luck not excluded after 3 trials)",
+        "OOS Sharpe (excess of T-bill) 0.225 < 0.5",
+        "OOS MaxDD -0.6386 worse than -0.45 (local or USD)",
+        "only 53% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H050",
+        "strategy": "copper_gold_rotation",
+        "universe": "metals_etf",
+        "timeframe": "1w",
+        "for_system": "metals",
+        "start": "2008-01-01",
+        "status": "active"
+      },
+      "params": {
+        "n": 200
+      },
+      "variant": "copper_gold_rotation|n=200",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 3
+    },
+    {
+      "id": "H051",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.707 < 0.9 (luck not excluded after 18 trials)",
+        "OOS Sharpe (excess of T-bill) 0.275 < 0.5",
+        "OOS MaxDD -0.6101 worse than -0.45 (local or USD)",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H051",
+        "strategy": "gold_silver_ratio",
+        "universe": "metals",
+        "timeframe": "1w",
+        "for_system": "metals",
+        "start": "2005-01-01",
+        "status": "active"
+      },
+      "params": {
+        "z_n": 504,
+        "entry": 2,
+        "neutral": "both"
+      },
+      "variant": "gold_silver_ratio|z_n=504,entry=2.0,neutral=both",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 18
+    },
+    {
+      "id": "H053",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.838 < 0.9 (luck not excluded after 1 trials)",
+        "OOS Sharpe (excess of T-bill) 0.281 < 0.5",
+        "bootstrap P(SR>0) 0.779 < 0.85"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H053",
+        "strategy": "core_tsmom_vt",
+        "universe": "crypto_core",
+        "timeframe": "4h",
+        "for_system": "karma_perp_bot",
+        "start": "2018-01-01",
+        "status": "active"
+      },
+      "params": {},
+      "variant": "core_tsmom_vt|",
+      "data_end": "2026-12-12 16:00:00",
+      "n_trials": 1
+    },
+    {
+      "id": "H063",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS Sharpe (excess of T-bill) 0.184 < 0.5",
+        "PBO 0.515 > 0.5 (variant selection is overfit)",
+        "Reality Check p 0.95 > 0.1 (best variant may be data-mined)"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H063",
+        "rule": "vortex_cross",
+        "universe": "metals",
+        "timeframe": "1d",
+        "for_system": "paper_watch",
+        "start": "2000-01-01",
+        "filters": [
+          "none"
+        ],
+        "exits": [
+          13
+        ],
+        "confirm": "smc_order_block",
+        "confirm_params": {
+          "k": 5,
+          "max_age": 50
+        },
+        "confirm_within": [
+          3
+        ],
+        "side": "long",
+        "status": "paper"
+      },
+      "params": {
+        "n": 28,
+        "_filter": "none",
+        "_exit": 13,
+        "_size": 1,
+        "_cparams": {
+          "k": 5,
+          "max_age": 50
+        },
+        "_cwithin": 3
+      },
+      "variant": "vortex_cross+smc_order_block|n=28|f=none|x=stop_atr=2.0,tp_r=3.0|confirm=k=5,max_age=50,within=3|size=atr_risk0.005",
+      "data_end": "2026-10-21 00:00:00",
+      "n_trials": 13
+    },
+    {
+      "id": "H064",
+      "verdict": "REJECT",
+      "reasons": [
+        "OOS Sharpe (excess of T-bill) -0.147 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p 0.964 > 0.1 (best variant may be data-mined)"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H064",
+        "rule": "high_52w_break",
+        "universe": "metals",
+        "timeframe": "1d",
+        "for_system": "paper_watch",
+        "start": "2000-01-01",
+        "filters": [
+          "none"
+        ],
+        "exits": [
+          28
+        ],
+        "confirm": "smc_bos",
+        "confirm_params": {
+          "k": 5
+        },
+        "confirm_within": [
+          3
+        ],
+        "side": "both",
+        "status": "paper"
+      },
+      "params": {
+        "n": 252,
+        "exit_ma": 50,
+        "_filter": "none",
+        "_exit": 28,
+        "_size": 4,
+        "_cparams": {
+          "k": 5
+        },
+        "_cwithin": 3
+      },
+      "variant": "high_52w_break+smc_bos|n=252,exit_ma=50|f=none|x=stop_atr=2.0,trail_atr=3.0|confirm=k=5,within=3|size=vol0.1",
+      "data_end": "2026-10-21 00:00:00",
+      "n_trials": 14
+    },
+    {
+      "id": "H065",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS Sharpe (excess of T-bill) 0.202 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO 0.731 > 0.5 (variant selection is overfit)",
+        "Reality Check p 0.986 > 0.1 (best variant may be data-mined)",
+        "1-bar delay keeps only 31% of Sharpe (latency-fragile)"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H065",
+        "rule": "ibs_reversion",
+        "universe": "index_futures",
+        "timeframe": "1d",
+        "for_system": "paper_watch",
+        "start": "2000-01-01",
+        "filters": [
+          "trend_sma200"
+        ],
+        "exits": [
+          0
+        ],
+        "side": "long",
+        "status": "paper"
+      },
+      "params": {
+        "lo": 0.2,
+        "hi": 0.7,
+        "_filter": "trend_sma200",
+        "_exit": 0,
+        "_size": 4
+      },
+      "variant": "ibs_reversion|lo=0.2,hi=0.7|f=trend_sma200|x=signal_only|size=vol0.1",
+      "data_end": "2026-10-21 00:00:00",
+      "n_trials": 16
+    },
+    {
+      "id": "H066",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.533 < 0.9 (luck not excluded after 72 trials)",
+        "OOS Sharpe (excess of T-bill) -0.037 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H066",
+        "rule": "turn_of_month",
+        "universe": "index_futures",
+        "timeframe": "1d",
+        "for_system": "research_only",
+        "start": "2000-01-01",
+        "filters": [
+          "none"
+        ],
+        "exits": [
+          0
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "pre": 1,
+        "post": 3,
+        "_filter": "none",
+        "_exit": 0,
+        "_size": 0
+      },
+      "variant": "turn_of_month|pre=1,post=3|f=none|x=signal_only",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 72
+    },
+    {
+      "id": "H067",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.009 < 0.9 (luck not excluded after 30 trials)",
+        "OOS Sharpe (excess of T-bill) -0.32 < 0.5",
+        "bootstrap P(SR>0) 0.455 < 0.85",
+        "only 52% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H067",
+        "rule": "weekday_long",
+        "universe": "index_futures",
+        "timeframe": "1d",
+        "for_system": "research_only",
+        "start": "2000-01-01",
+        "filters": [
+          "none"
+        ],
+        "exits": [
+          0
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "day": 0,
+        "_filter": "none",
+        "_exit": 0,
+        "_size": 2
+      },
+      "variant": "weekday_long|day=0|f=none|x=signal_only|size=atr_risk0.01",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 30
+    },
+    {
+      "id": "H068",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.827 < 0.9 (luck not excluded after 36 trials)",
+        "OOS Sharpe (excess of T-bill) 0.213 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H068",
+        "rule": "halloween",
+        "universe": "index_futures",
+        "timeframe": "1d",
+        "for_system": "research_only",
+        "start": "2000-01-01",
+        "filters": [
+          "none"
+        ],
+        "exits": [
+          0
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "start": 10,
+        "end": 5,
+        "_filter": "none",
+        "_exit": 0,
+        "_size": 4
+      },
+      "variant": "halloween|start=10,end=5|f=none|x=signal_only|size=vol0.1",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 36
+    },
+    {
+      "id": "H069",
+      "verdict": "REJECT",
+      "reasons": [
+        "DSR 0.102 < 0.9 (luck not excluded after 21 trials)",
+        "OOS Sharpe (excess of T-bill) -0.444 < 0.5",
+        "OOS MaxDD -0.7481 worse than -0.45 (local or USD)",
+        "bootstrap P(SR>0) 0.276 < 0.85",
+        "only 25% of OOS years positive",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H069",
+        "rule": "funding_extreme",
+        "universe": "crypto_alts",
+        "timeframe": "1d",
+        "for_system": "research_only",
+        "start": "2019-10-01",
+        "filters": [
+          "none"
+        ],
+        "exits": [
+          0
+        ],
+        "side": "both",
+        "status": "active"
+      },
+      "params": {
+        "n": 365,
+        "th": 1.5,
+        "_filter": "none",
+        "_exit": 0,
+        "_size": 2
+      },
+      "variant": "funding_extreme|n=365,th=1.5|f=none|x=signal_only|size=atr_risk0.01",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 21
+    },
+    {
+      "id": "H070",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS Sharpe (excess of T-bill) 0.448 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H070",
+        "rule": "ibs_reversion",
+        "universe": "index_futures",
+        "timeframe": "1d",
+        "for_system": "research_only",
+        "start": "2008-01-01",
+        "filters": [
+          "vix_term_contango"
+        ],
+        "exits": [
+          0
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "lo": 0.3,
+        "hi": 0.7,
+        "_filter": "vix_term_contango",
+        "_exit": 0,
+        "_size": 3
+      },
+      "variant": "ibs_reversion|lo=0.3,hi=0.7|f=vix_term_contango|x=signal_only|size=atr_risk0.02",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 36
+    },
+    {
+      "id": "H071",
+      "verdict": "WATCH",
+      "reasons": [
+        "DSR 0.833 < 0.9 (luck not excluded after 36 trials)",
+        "OOS Sharpe (excess of T-bill) 0.083 < 0.5",
+        "with 2x costs it does not beat the equal-weight benchmark",
+        "PBO missing or > 0.5 for multiple trials",
+        "Reality Check p missing or > 0.1"
+      ],
+      "kind": "rule",
+      "spec": {
+        "id": "H071",
+        "rule": "ibs_reversion",
+        "universe": "index_futures",
+        "timeframe": "1d",
+        "for_system": "research_only",
+        "start": "2008-01-01",
+        "filters": [
+          "credit_calm"
+        ],
+        "exits": [
+          0
+        ],
+        "side": "long",
+        "status": "active"
+      },
+      "params": {
+        "lo": 0.2,
+        "hi": 0.7,
+        "_filter": "credit_calm",
+        "_exit": 0,
+        "_size": 3
+      },
+      "variant": "ibs_reversion|lo=0.2,hi=0.7|f=credit_calm|x=signal_only|size=atr_risk0.02",
+      "data_end": "2026-12-11 00:00:00",
+      "n_trials": 36
+    },
+    {
+      "id": "H075",
+      "verdict": "WATCH",
+      "reasons": [
+        "OOS too short (2.31y < 3.0y)",
+        "DSR 0.709 < 0.9 (luck not excluded after 1 trials)",
+        "OOS Sharpe (excess of T-bill) 0.22 < 0.5",
+        "bootstrap P(SR>0) 0.694 < 0.85"
+      ],
+      "kind": "strategy",
+      "spec": {
+        "id": "H075",
+        "strategy": "core_dual_trend_vt_band",
+        "universe": "crypto_major",
+        "tickers": [
+          "SOL/USDT"
+        ],
+        "timeframe": "4h",
+        "for_system": "research_only",
+        "start": "2018-01-01",
+        "status": "active"
+      },
+      "params": {},
+      "variant": "core_dual_trend_vt_band|",
+      "data_end": "2026-12-12 16:00:00",
+      "n_trials": 1
+    }
+  ]
+}
