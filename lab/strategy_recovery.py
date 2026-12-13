@@ -35,7 +35,7 @@ def study(p,entry,exit_signal,side,cost,cutoff,holds=(5,10,20),max_events=1000):
     """
     raw=p.extra.get("source_ohlcv_valid")
     if raw is None:return {"status":"BLOCKED_RAW_PRICE_MASK"}
-    valid=raw.reindex_like(p.c).fillna(False).to_numpy(dtype=bool)
+    valid=raw.reindex_like(p.c).fillna(False).to_numpy(dtype=bool,copy=True)
     membership=p.member
     if membership is not None:
         valid &= membership.reindex_like(p.c).fillna(False).to_numpy(dtype=bool)
