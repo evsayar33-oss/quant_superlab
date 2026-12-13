@@ -650,8 +650,6 @@ def restore_sample(repo, candidates, previous, now, start, errors):
     permanently block the rest of the sweep. Failed evidence remains visible
     until byte verification succeeds; never delete or mutate the source.
     """
-    if not candidates:
-        return {"status": "NO_ELIGIBLE", "eligible_count": 0}
     candidates = sorted(candidates, key=lambda a: a["artifact_id"])
     by_id = {a["artifact_id"]: a for a in candidates}
     if len(by_id) != len(candidates):
@@ -665,7 +663,7 @@ def restore_sample(repo, candidates, previous, now, start, errors):
     for key, row in old.get("pending", {}).items():
         if isinstance(row, dict) and str(key).isdigit() and row.get("status") in ("FAILED", "DEFERRED_DISK_BUDGET"):
             pending[str(key)] = row
-    if old.get("status") in ("FAILED", "DEFERRED_DISK_BUDGET") and prior_id in by_id:
+    if old.get("status") in ("FAILED", "DEFERRED_DISK_BUDGET") and type(prior_id) is int and prior_id>=0:
         pending.setdefault(str(prior_id), {"status":old["status"],"attempted_at":old.get("attempted_at", "")})
     cadence = 1 if len(candidates) > 52 else 7
     coverage = {"eligible_count": len(candidates), "sample_interval_days": cadence,
@@ -677,6 +675,10 @@ def restore_sample(repo, candidates, previous, now, start, errors):
         return {**result, **coverage, "sweep_cursor":cursor, "pending":pending,
                 "pending_count":len(pending), "unresolved_failed_count":failed,
                 "nominal_sweep_excludes_retries":True}
+    if not candidates:
+        if not pending:
+            return {"status":"NO_ELIGIBLE","eligible_count":0}
+        return finish({"status":"NO_ELIGIBLE_PENDING_VERIFICATION"})
     # Missing inventory entries are not proof that failed evidence was repaired.
     # Retain them in pending, but do not attempt a download of an absent pair.
     if old.get("status") == "VERIFIED" and not pending and prior_id in by_id:
