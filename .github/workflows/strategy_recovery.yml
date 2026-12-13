@@ -1,13 +1,13 @@
 name: Strategy recovery (isolated evidence)
 on:
   push:
-    branches: ['fix/strategy-recovery-*', 'fix/recovery-all-adapters-*', main]
+    branches: ['fix/strategy-recovery-*', 'fix/recovery-all-adapters-*', 'fix/recovery-bounded-throughput-*', main]
     paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', '.github/workflows/strategy_recovery.yml']
   pull_request:
     paths: ['lab/strategy_recovery.py', 'research/strategy_recovery/seed.json', 'tests/test_strategy_recovery.py', '.github/workflows/strategy_recovery.yml']
   workflow_dispatch:
   schedule:
-    - cron: '43 3 * * 2'
+    - cron: '43 3 * * *'
 permissions:
   contents: read
 concurrency:
@@ -55,7 +55,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add recovery-evidence
           if ! git diff --cached --quiet; then
-            git commit -m "Preserve strategy recovery evidence"
+            git commit -m "Preserve strategy recovery evidence [skip ci]"
             git push origin HEAD:refs/heads/strategy-recovery-state
           fi
       - uses: actions/upload-artifact@v4
