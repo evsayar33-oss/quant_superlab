@@ -6,6 +6,8 @@ repositories retain their full native ledgers and decision authority.
 """
 from __future__ import annotations
 import argparse
+import base64
+import binascii
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import hashlib
@@ -34,6 +36,32 @@ def stamp(value):
     dt=datetime.fromisoformat(value.replace("Z","+00:00"))
     if dt.tzinfo is None:raise ValueError("naive clock")
     return dt.astimezone(timezone.utc)
+
+
+def verify_git_blob(repo, pin, fetch):
+    """Independently verify bounded public blob bytes, never export payload.
+
+    A blob hash proves content identity, not its historical branch position,
+    market validity or a genuinely untouched test. Release SHA-256 receipts
+    and synthetic day-path selectors need a different native proof adapter.
+    """
+    if not re.fullmatch(r"[a-f0-9]{40}",pin):
+        return "NATIVE_RELEASE_PROOF_NOT_CHECKED"
+    try:
+        # No credential on the content request, even if visibility changes
+        # between the metadata check and this fetch.
+        data=json.loads(fetch(f"https://api.github.com/repos/{repo}/git/blobs/{pin}",None))
+        size=data["size"]
+        if (data.get("sha")!=pin or data.get("encoding")!="base64"
+                or type(size) is not int or not 0<size<=2_000_000
+                or not isinstance(data.get("content"),str)):
+            return "NATIVE_BLOB_METADATA_UNVERIFIED"
+        raw=base64.b64decode("".join(data["content"].split()),validate=True)
+        if len(raw)!=size or hashlib.sha1(f"blob {size}\0".encode()+raw).hexdigest()!=pin:
+            return "NATIVE_BLOB_DIGEST_MISMATCH"
+        return "NATIVE_BLOB_CONTENT_VERIFIED"
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError,binascii.Error):
+        return "NATIVE_BLOB_UNAVAILABLE"
 
 
 def source(project,fetch=get_text,token=None):
@@ -68,6 +96,8 @@ def source(project,fetch=get_text,token=None):
         return {"repo":repo,"status":"SOURCE_RECEIPT_OBSERVED","receipt_identity":identity,
                 "source_scope":scope,"source_pin":native_pin,"source_observed_at":native_clock.isoformat(),
                 "health_commit":pin,"health_sha256":hashlib.sha256(raw.encode()).hexdigest(),
+                "health_observed_at":health_clock.isoformat(),
+                "native_blob_proof":verify_git_blob(repo,native_pin,fetch),
                 "native_status":status,"source_counts":counts}
     except (OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError) as exc:
         return {"repo":repo,"status":"SOURCE_UNAVAILABLE_OR_INVALID","error_type":type(exc).__name__}
@@ -83,13 +113,14 @@ def read_history(root):
                 row=json.loads(line);proof={k:v for k,v in row.items() if k!="sha256"}
                 if row.get("schema")!=SCHEMA or row.get("prev_sha256")!=last or row.get("sha256")!=digest(proof):
                     raise ValueError("fleet receipt chain changed")
-                repo=row["repo"];clock=stamp(row["source_observed_at"]);identity=row["receipt_identity"]
-                prior=clocks.get(repo)
+                scope=tuple(row["source_scope"]);clock=stamp(row["source_observed_at"]);identity=row["receipt_identity"]
+                if len(scope)!=3 or scope[0]!=row["repo"]:raise ValueError("fleet receipt scope mismatch")
+                prior=clocks.get(scope)
                 if prior and clock<prior[0]:raise ValueError("fleet receipt clock rewind")
                 if prior and clock==prior[0]:
                     if identity in prior[1]:raise ValueError("fleet receipt repeated")
                     prior[1].add(identity)
-                else:clocks[repo]=(clock,{identity})
+                else:clocks[scope]=(clock,{identity})
                 last=row["sha256"];count+=1
     return last,clocks,count
 
@@ -108,8 +139,9 @@ def collect(root,projects=None,fetch=get_text,token=None,now=None,write=False):
         result={"repo":row["repo"],"status":row["status"]}
         if row["status"]=="SOURCE_RECEIPT_OBSERVED":
             clock=stamp(row["source_observed_at"]);identity=row["receipt_identity"]
-            prior=clocks.get(row["repo"])
-            if clock>now:result["status"]="FUTURE_SOURCE_CLOCK"
+            prior=clocks.get(tuple(row["source_scope"]))
+            result["native_blob_proof"]=row["native_blob_proof"]
+            if clock>now or stamp(row["health_observed_at"])>now:result["status"]="FUTURE_SOURCE_CLOCK"
             elif prior and clock<prior[0]:result["status"]="OLDER_RECEIPT_NOT_APPENDED"
             elif prior and clock==prior[0] and identity in prior[1]:result["status"]="UNCHANGED_RECEIPT_NOT_APPENDED"
             else:
@@ -132,6 +164,7 @@ def collect(root,projects=None,fetch=get_text,token=None,now=None,write=False):
     result={"schema":SCHEMA,"asof":now.isoformat(),"active_catalog_repositories":len(projects),
             "new_receipts":len(new),"durable_records":count+len(new) if write else count,
             "repos":report,"private_data_exported":False,"full_trial_ledger_verified":False,
+            "native_blob_content_verified_count":sum(x.get("native_blob_proof")=="NATIVE_BLOB_CONTENT_VERIFIED" for x in report),
             "independent_preregistration_proven":False,"trade_authorized":False}
     return result
 
