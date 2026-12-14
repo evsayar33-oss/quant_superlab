@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 from lab import candidates as CD
-from lab.exit_policy_research import compare,add,report
+from lab.exit_policy_research import compare_peer,add,report
 
 VERSION="recovery-20261213-v1"
 ROOT=Path(__file__).resolve().parents[1]
@@ -114,7 +114,7 @@ def study(p,entry,exit_signal,side,cost,cutoff,holds=(5,10,20),max_events=1000):
         for h in holds:
             fills=side*(op[:h+1]/op[0]-1)
             triggers=side*(cl[:h]/op[0]-1)
-            marks=compare(triggers,fills,cost)
+            marks=compare_peer(triggers,fills,cost)
             if not marks:continue
             exit_at=next((k+1 for k,v in enumerate(ex[e:e+h,j]) if v),h)
             base=float(fills[exit_at]-cost)
