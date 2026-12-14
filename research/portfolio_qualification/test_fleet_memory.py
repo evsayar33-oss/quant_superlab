@@ -76,4 +76,28 @@ class FleetMemoryTests(unittest.TestCase):
             path="first.json"
             self.assertEqual(m.collect(root,[project],fetch,None,now,True)["repos"][0]["status"],"OLDER_RECEIPT_NOT_APPENDED")
 
+    def test_large_blob_fallback_verifies_bytes_without_credentials(self):
+        raw=b"native archive receipt";pin=hashlib.sha1(f"blob {len(raw)}\\0".encode()+raw).hexdigest()
+        def unavailable(url,token):
+            self.assertIsNone(token)
+            raise ValueError("SOURCE_OVERSIZE")
+        def binary(url,accept):
+            self.assertTrue(url.endswith("/git/blobs/"+pin))
+            self.assertEqual(accept,"application/vnd.github.raw+json")
+            return raw
+        self.assertEqual(m.verify_git_blob("owner/repo",pin,unavailable,binary),"NATIVE_BLOB_CONTENT_VERIFIED")
+        self.assertEqual(m.verify_git_blob("owner/repo",pin,unavailable,lambda *_:b"tamper"),"NATIVE_BLOB_DIGEST_MISMATCH")
+
+    def test_release_native_content_and_digest(self):
+        raw=b"native compressed panel";pin=hashlib.sha256(raw).hexdigest()
+        repo=m.OWNER+"/eaverse";scope=[repo,"@release","research-state-v1"]
+        asset={"name":"paper-panel-000000000124-0001-"+pin+".json.gz","size":len(raw),
+               "state":"uploaded","digest":"sha256:"+pin}
+        def fetch(url,token):
+            self.assertIsNone(token)
+            return json.dumps({"assets":[asset]})
+        self.assertEqual(m.verify_release_panel(repo,scope,pin,fetch,lambda *_:raw),"NATIVE_RELEASE_CONTENT_VERIFIED")
+        self.assertEqual(m.verify_release_panel(repo,scope,pin,fetch,lambda *_:b"x"*len(raw)),"NATIVE_RELEASE_DIGEST_MISMATCH")
+        self.assertEqual(m.verify_release_panel(repo,scope,pin,fetch,None),"NATIVE_RELEASE_PROOF_NOT_CHECKED")
+
 if __name__=="__main__":unittest.main()
