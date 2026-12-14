@@ -77,7 +77,7 @@ class FleetMemoryTests(unittest.TestCase):
             self.assertEqual(m.collect(root,[project],fetch,None,now,True)["repos"][0]["status"],"OLDER_RECEIPT_NOT_APPENDED")
 
     def test_large_blob_fallback_verifies_bytes_without_credentials(self):
-        raw=b"native archive receipt";pin=hashlib.sha1(f"blob {len(raw)}\\0".encode()+raw).hexdigest()
+        raw=b"native archive receipt";pin=hashlib.sha1(b"blob "+str(len(raw)).encode()+bytes([0])+raw).hexdigest()
         def unavailable(url,token):
             self.assertIsNone(token)
             raise ValueError("SOURCE_OVERSIZE")

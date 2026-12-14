@@ -98,7 +98,7 @@ def verify_git_blob(repo, pin, fetch, binary_fetch=None):
         if binary_fetch is not None:
             try:
                 raw=binary_fetch(f"https://api.github.com/repos/{repo}/git/blobs/{pin}","application/vnd.github.raw+json")
-                if 0<len(raw)<=NATIVE_BYTE_CAP and hashlib.sha1(f"blob {len(raw)}\\0".encode()+raw).hexdigest()==pin:
+                if 0<len(raw)<=NATIVE_BYTE_CAP and hashlib.sha1(f"blob {len(raw)}".encode()+bytes([0])+raw).hexdigest()==pin:
                     return "NATIVE_BLOB_CONTENT_VERIFIED"
                 return "NATIVE_BLOB_DIGEST_MISMATCH"
             except (OSError,ValueError,TypeError,RuntimeError):pass
