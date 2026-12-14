@@ -15,6 +15,8 @@ import json
 import os
 from pathlib import Path
 import re
+from urllib.request import Request, urlopen
+from urllib.parse import quote
 from .audit import get_text, load_catalog
 
 SCHEMA="QS.fleet_receipt_memory.v1"
@@ -38,7 +40,39 @@ def stamp(value):
     return dt.astimezone(timezone.utc)
 
 
-def verify_git_blob(repo, pin, fetch):
+NATIVE_BYTE_CAP=16*1024*1024
+
+
+def public_bytes(url, accept):
+    """Bounded public-only content transport; no credentials."""
+    with urlopen(Request(url,headers={"User-Agent":"qs-fleet-public/1","Accept":accept}),timeout=30) as response:
+        raw=response.read(NATIVE_BYTE_CAP+1)
+    if len(raw)>NATIVE_BYTE_CAP:raise ValueError("native bytes exceed bound")
+    return raw
+
+
+def verify_release_panel(repo,scope,pin,fetch,binary_fetch):
+    if (repo!=OWNER+"/eaverse" or scope!=[repo,"@release","research-state-v1"]
+            or not re.fullmatch(r"[a-f0-9]{64}",pin)):
+        return "NATIVE_RELEASE_PROOF_NOT_CHECKED"
+    try:
+        tag=scope[2]
+        doc=json.loads(fetch(f"https://api.github.com/repos/{repo}/releases/tags/{tag}",None))
+        pattern=re.compile(r"paper-panel-[0-9]{12}-[0-9]{4}-"+pin+r"\.json(?:\.gz)?")
+        matches=[a for a in doc["assets"] if pattern.fullmatch(a["name"]) and a.get("state")=="uploaded"]
+        if len(matches)!=1:return "NATIVE_RELEASE_ASSET_NOT_LOCATED"
+        a=matches[0];size=a["size"]
+        if type(size) is not int or not 0<size<=NATIVE_BYTE_CAP or a.get("digest")!="sha256:"+pin:
+            return "NATIVE_RELEASE_METADATA_UNVERIFIED"
+        if binary_fetch is None:return "NATIVE_RELEASE_PROOF_NOT_CHECKED"
+        raw=binary_fetch(f"https://github.com/{repo}/releases/download/{tag}/{quote(a['name'],safe='')}","application/octet-stream")
+        return ("NATIVE_RELEASE_CONTENT_VERIFIED" if len(raw)==size and hashlib.sha256(raw).hexdigest()==pin
+                else "NATIVE_RELEASE_DIGEST_MISMATCH")
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError):
+        return "NATIVE_RELEASE_UNAVAILABLE"
+
+
+def verify_git_blob(repo, pin, fetch, binary_fetch=None):
     """Independently verify bounded public blob bytes, never export payload.
 
     A blob hash proves content identity, not its historical branch position,
@@ -61,10 +95,18 @@ def verify_git_blob(repo, pin, fetch):
             return "NATIVE_BLOB_DIGEST_MISMATCH"
         return "NATIVE_BLOB_CONTENT_VERIFIED"
     except (OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError,binascii.Error):
+        if binary_fetch is not None:
+            try:
+                raw=binary_fetch(f"https://api.github.com/repos/{repo}/git/blobs/{pin}","application/vnd.github.raw+json")
+                if 0<len(raw)<=NATIVE_BYTE_CAP and hashlib.sha1(f"blob {len(raw)}".encode()+bytes([0])+raw).hexdigest()==pin:
+                    return "NATIVE_BLOB_CONTENT_VERIFIED"
+                return "NATIVE_BLOB_DIGEST_MISMATCH"
+            except (OSError,ValueError,TypeError,RuntimeError):pass
         return "NATIVE_BLOB_UNAVAILABLE"
 
 
-def source(project,fetch=get_text,token=None):
+def source(project,fetch=get_text,token=None,binary_fetch=None):
+    if binary_fetch is None and fetch is get_text:binary_fetch=public_bytes
     name=project["name"];repo=OWNER+"/"+name
     # Static private deny-list plus live visibility check; raw fetch is
     # deliberately unauthenticated, including for previously public repos.
@@ -97,7 +139,8 @@ def source(project,fetch=get_text,token=None):
                 "source_scope":scope,"source_pin":native_pin,"source_observed_at":native_clock.isoformat(),
                 "health_commit":pin,"health_sha256":hashlib.sha256(raw.encode()).hexdigest(),
                 "health_observed_at":health_clock.isoformat(),
-                "native_blob_proof":verify_git_blob(repo,native_pin,fetch),
+                "native_blob_proof":(verify_release_panel(repo,scope,native_pin,fetch,binary_fetch)
+                                     if scope[1]=="@release" else verify_git_blob(repo,native_pin,fetch,binary_fetch)),
                 "native_status":status,"source_counts":counts}
     except (OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError) as exc:
         return {"repo":repo,"status":"SOURCE_UNAVAILABLE_OR_INVALID","error_type":type(exc).__name__}
@@ -165,6 +208,7 @@ def collect(root,projects=None,fetch=get_text,token=None,now=None,write=False):
             "new_receipts":len(new),"durable_records":count+len(new) if write else count,
             "repos":report,"private_data_exported":False,"full_trial_ledger_verified":False,
             "native_blob_content_verified_count":sum(x.get("native_blob_proof")=="NATIVE_BLOB_CONTENT_VERIFIED" for x in report),
+            "native_release_content_verified_count":sum(x.get("native_blob_proof")=="NATIVE_RELEASE_CONTENT_VERIFIED" for x in report),
             "independent_preregistration_proven":False,"trade_authorized":False}
     return result
 
