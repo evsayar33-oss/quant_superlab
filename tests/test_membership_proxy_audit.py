@@ -14,7 +14,7 @@ def community():
 
 def ivv(day="Dec 11, 2026"):
     return encode([["iShares Core S&P 500 ETF"],["Fund Holdings as of",day],
-        ["Ticker","Asset Class","Quantity"]]+[[t.replace("-"," "),"Equity","1"] for t in ROSTER]+[["USD","Cash","10"]])
+        ["Ticker","Type","Asset Class","Quantity"]]+[[t.replace("-"," "),"EQUITY","Equity","1"] for t in ROSTER]+[["SKYD/WS US","WARRANT","Equity","5"],["USD","CASH","Cash","10"]])
 
 class MembershipProxyTests(unittest.TestCase):
     def test_exact_session_public_concordance_is_not_membership_receipt(self):

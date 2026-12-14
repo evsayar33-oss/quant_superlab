@@ -56,13 +56,13 @@ def parse_ivv(raw,session):
     stamps=[datetime.strptime(r[1],"%b %d, %Y").date() for r in rows[:12]
             if len(r)>1 and r[0].strip()=="Fund Holdings as of"]
     if stamps!=[session]:raise ValueError("ETF holdings date differs from requested session")
-    headers=[i for i,r in enumerate(rows[:15]) if "Ticker" in r and "Asset Class" in r and "Quantity" in r]
+    headers=[i for i,r in enumerate(rows[:15]) if all(k in r for k in ("Ticker","Type","Asset Class","Quantity"))]
     if len(headers)!=1:raise ValueError("holdings schema")
     idx=headers[0];head=rows[idx]
-    t,c,q=(head.index(k) for k in ("Ticker","Asset Class","Quantity"))
+    t,typ,c,q=(head.index(k) for k in ("Ticker","Type","Asset Class","Quantity"))
     members=[]
     for row in rows[idx+1:]:
-        if len(row)<=max(t,c,q) or row[c].strip()!="Equity":continue
+        if len(row)<=max(t,typ,c,q) or row[c].strip()!="Equity" or row[typ].strip()!="EQUITY":continue
         if float(row[q].replace(",",""))>0:members.append(row[t])
     return roster(members)
 
