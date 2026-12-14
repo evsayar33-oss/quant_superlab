@@ -1,4 +1,6 @@
 import json
+import base64
+import hashlib
 from datetime import datetime,timezone
 from pathlib import Path
 import tempfile
@@ -10,12 +12,17 @@ class FleetMemoryTests(unittest.TestCase):
         projects=[{"name":"early_accumulation_radar","source_visibility":"public"},
                   {"name":"us_f1_bot","source_visibility":"private"}]
         repo="evsayar33-oss/early_accumulation_radar";scope=[repo,"research","latest.json"]
-        clock="2026-12-14T12:00:00+00:00";pin="b"*40
+        clock="2026-12-14T12:00:00+00:00";blob=b"receipt-one"
+        def gitsha(raw):return hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()
+        pin=gitsha(blob)
         calls=[]
         def fetch(url,token):
             calls.append(url)
             self.assertNotIn("us_f1_bot",url)
             if "/git/ref/" in url:return json.dumps({"object":{"sha":"a"*40}})
+            if "/git/blobs/" in url:
+                self.assertIsNone(token)
+                return json.dumps({"sha":pin,"size":len(blob),"encoding":"base64","content":base64.b64encode(blob).decode()})
             if "raw.githubusercontent" not in url:return json.dumps({"private":False,"visibility":"public","archived":False})
             self.assertIsNone(token)
             row={"receipt_scope":scope,"receipt_pin":pin,"observed_at":clock,
@@ -28,15 +35,45 @@ class FleetMemoryTests(unittest.TestCase):
             a=m.collect(p,projects,fetch,"test",now,True)
             self.assertEqual(a["durable_records"],1)
             self.assertFalse(a["full_trial_ledger_verified"])
+            self.assertEqual(a["native_blob_content_verified_count"],1)
             self.assertEqual(m.collect(p,projects,fetch,"test",now,True)["new_receipts"],0)
-            pin="c"*40
+            blob=b"receipt-two";pin=gitsha(blob)
             b=m.collect(p,projects,fetch,"test",now,True)
             self.assertEqual(b["durable_records"],2)
             self.assertEqual(b["repos"][0]["status"],"SOURCE_REVISION")
-            pin="b"*40
+            blob=b"receipt-one";pin=gitsha(blob)
             self.assertEqual(m.collect(p,projects,fetch,"test",now,True)["new_receipts"],0)
             path=next(p.glob("journal-*.jsonl"))
             path.write_text(path.read_text().replace('"total_actual_tests":100','"total_actual_tests":999',1))
             with self.assertRaises(ValueError):m.read_history(p)
+
+    def test_native_blob_mismatch_is_not_verified(self):
+        raw=b"native public evidence";pin=hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()
+        def fetch(url,token):
+            self.assertIsNone(token)
+            return json.dumps({"sha":pin,"size":len(raw),"encoding":"base64","content":base64.b64encode(b"x"*len(raw)).decode()})
+        self.assertEqual(m.verify_git_blob("owner/repo",pin,fetch),"NATIVE_BLOB_DIGEST_MISMATCH")
+        self.assertEqual(m.verify_git_blob("owner/repo","a"*64,fetch),"NATIVE_RELEASE_PROOF_NOT_CHECKED")
+
+    def test_different_native_scope_has_own_clock(self):
+        project={"name":"example","source_visibility":"public"};repo="evsayar33-oss/example"
+        now=datetime(2026,12,14,15,tzinfo=timezone.utc)
+        path="first.json";clock="2026-12-14T12:00:00+00:00";pin="a"*40
+        def fetch(url,token):
+            if "/git/ref/" in url:return json.dumps({"object":{"sha":"c"*40}})
+            if "/git/blobs/" in url:return "{}"
+            if "raw.githubusercontent" not in url:return json.dumps({"private":False,"visibility":"public","archived":False})
+            scope=[repo,"main",path]
+            row={"receipt_scope":scope,"receipt_pin":pin,"observed_at":clock,
+                 "receipt_identity":hashlib.sha256(json.dumps([*scope,pin],separators=(",",":")).encode()).hexdigest(),
+                 "trade_authorized":False,"status":"FRESH_RECEIPT","source_counts":{}}
+            return json.dumps({"observed_at":"2026-12-14T14:00:00+00:00","native_evidence_health":row})
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td)
+            self.assertEqual(m.collect(root,[project],fetch,None,now,True)["durable_records"],1)
+            path="second.json";clock="2026-12-13T12:00:00+00:00"
+            self.assertEqual(m.collect(root,[project],fetch,None,now,True)["durable_records"],2)
+            path="first.json"
+            self.assertEqual(m.collect(root,[project],fetch,None,now,True)["repos"][0]["status"],"OLDER_RECEIPT_NOT_APPENDED")
 
 if __name__=="__main__":unittest.main()
