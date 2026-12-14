@@ -44,6 +44,16 @@ jobs:
           python -m research.portfolio_qualification.audit --out out/portfolio_qualification
           python -m research.portfolio_qualification.synthesis --out out/portfolio_qualification
           cat out/portfolio_qualification/audit.md >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path('out/portfolio_qualification/audit.json').read_text())
+          for name in ('bist_scanner','US_SCANNER','temel_islem'):
+              p=next(x for x in r['project_reports'] if x['repo'].endswith('/'+name))
+              assert p['metrics']['source_summary_verified'], (name,p['status'],p['source_errors'])
+              assert not p['trade_authorized'] and not p['new_paper_approval']
+              print('NATIVE_SUMMARY_VERIFIED',name,p['status'])
+          PY
       - name: Independently reproduce a real source-pinned V7 sample (PR read-only)
         if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/fix/native-fleet-')
         env:

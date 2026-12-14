@@ -125,9 +125,10 @@ class LibraryTests(unittest.TestCase):
 
 
 
-    def test_scanner_library_sources_are_not_native_mesh(self):
+    def test_scanner_library_sources_share_summary_contract_without_unpublished_mesh_branch(self):
         for repo in ('bist_scanner','US_SCANNER'):
-            self.assertNotIn(repo,L.NATIVE_SOURCES)
+            self.assertIn(repo,L.NATIVE_SOURCES)
+            self.assertNotIn(repo,L.LOCAL_MESH_PRODUCERS)
             self.assertEqual({p for _,_,p,_ in L.LIBRARY_SOURCES[repo]}, {'latest.json','checkpoint.json'})
             self.assertEqual(L.EXTRA[repo],{'fsi-state':('receipts/',)})
             class Fake:
@@ -142,9 +143,10 @@ class LibraryTests(unittest.TestCase):
                              {'latest.json','checkpoint.json','receipts/2026-12/1-1.json'})
             self.assertFalse(result['trade_authorized'])
 
-    def test_temel_islem_library_only_catalog_and_gzip_query(self):
+    def test_temel_islem_native_summary_and_library_gzip_query(self):
         repo='temel_islem'
-        self.assertNotIn(repo,L.NATIVE_SOURCES)
+        self.assertIn(repo,L.NATIVE_SOURCES)
+        self.assertNotIn(repo,L.LOCAL_MESH_PRODUCERS)
         source=L.LIBRARY_SOURCES[repo]
         obj={'groups':[{'status':'POSITIVE_RESEARCH_CANDIDATE','group':['BTC','5m'],'net_bps':[3,1,-2]},
                        {'status':'INSUFFICIENT_DATA','group':['ETH','5m']}],

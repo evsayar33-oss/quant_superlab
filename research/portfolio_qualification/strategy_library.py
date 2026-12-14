@@ -35,7 +35,9 @@ from .mesh import NATIVE_SOURCES
 from .library_scope import SCANNERS, retired_snapshot
 
 OWNER = 'evsayar33-oss'
-# Library-only source: no native mesh import, decision propagation or acceptance.
+# A supported read-only summary contract does not mean a local mesh publisher exists.
+LOCAL_MESH_PRODUCERS=set(NATIVE_SOURCES)-set(SCANNERS)-{'temel_islem'}
+# Preserve source-owned library aliases; no decision propagation or acceptance.
 LIBRARY_SOURCES = {**NATIVE_SOURCES, 'temel_islem': (
     ('forward_coverage', 'research/forward-evidence', 'coverage/latest.json', True),
     ('prospective', 'research/forward-evidence', 'research_reviews/prospective/latest.json', True),
@@ -270,7 +272,7 @@ def catalog(api, previous=None, only='all', include_guardian=False):
                 groups.setdefault(default if ref=='@default' else ref,{'exact':set(),'patterns':set()})['exact'].add(path)
             for ref,patterns in EXTRA.get(repo,{}).items():
                 groups.setdefault(default if ref=='@default' else ref,{'exact':set(),'patterns':set()})['patterns'].update(patterns)
-            if repo in NATIVE_SOURCES:
+            if repo in LOCAL_MESH_PRODUCERS:
                 groups.setdefault('research/strategy-mesh-evidence',{'exact':set(),'patterns':set()})['exact'].add('observations/strategy_mesh/observations.jsonl')
             for ref,g in groups.items():
                 try:
