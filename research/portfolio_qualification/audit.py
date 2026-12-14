@@ -50,7 +50,7 @@ def collect(project, fetch=get_text, token=None):
     """Pin source files to actual Git commit; never infer an absent dataset."""
     name = project["name"]
     repo = "evsayar33-oss/" + name
-    pins, evidence, errors = {}, {}, {}
+    pins, evidence, errors, identities = {}, {}, {}, {}
     # The central repo is public. Never copy private repository content into
     # its Actions artifacts, even if permissions change in the future.
     if project.get("source_visibility") == "private":
@@ -77,10 +77,11 @@ def collect(project, fetch=get_text, token=None):
             if not isinstance(payload, dict):
                 raise ValueError("UNEXPECTED_REPORT_SCHEMA")
             evidence[alias] = payload
+            identities[alias] = {"bytes":len(raw.encode("utf-8")),"sha256":hashlib.sha256(raw.encode("utf-8")).hexdigest()}
         except (KeyError, TypeError, ValueError, RuntimeError, HTTPError, URLError, TimeoutError,
                 json.JSONDecodeError, UnicodeError) as exc:
             errors[alias] = type(exc).__name__
-    return {"repo": repo, "ref_pins": pins, "evidence": evidence,
+    return {"repo": repo, "ref_pins": pins, "evidence": evidence, "identities":identities,
             "errors": errors, "observed_sources": sorted(evidence),
             "missing_sources": sorted(set(project["feeds"]) - set(evidence))}
 
@@ -96,7 +97,7 @@ def interpret(project, fetched):
     e = fetched.get("evidence", {})
     warnings = list(project.get("missing", []))
     out = {"repo": fetched["repo"], "domain": project["domain"],
-           "scope": project["scope"], "profile": profile,
+           "scope": project["scope"], "profile": profile, "lifecycle":project.get("lifecycle","active"),
            "status": "UNKNOWN_SOURCE_EVIDENCE", "metrics": {}, "limitations": warnings,
            "source_commit_pins": fetched.get("ref_pins", {}),
            "source_errors": fetched.get("errors", {}),
@@ -104,7 +105,11 @@ def interpret(project, fetched):
            "research_only": True, "new_paper_approval": False,
            "new_live_approval": False, "trade_authorized": False}
     m = out["metrics"]
-    if profile == "lab" and isinstance(e.get("registry", {}).get("hypotheses"), dict):
+    if profile in ("fsi_scanner","temel_islem"):
+        from .native_fleet import summarize
+        m.update(summarize(project["name"],e,fetched.get("identities",{})))
+        out["status"]=m["status"]
+    elif profile == "lab" and isinstance(e.get("registry", {}).get("hypotheses"), dict):
         h = e["registry"]["hypotheses"]
         counts = dict(Counter(x.get("verdict", "UNKNOWN") for x in h.values()))
         m.update(registry_count=len(h), verdict_counts=counts,
@@ -198,6 +203,8 @@ def run(catalog=None, fetch=get_text, token=None):
             "generated_utc": datetime.now(timezone.utc).isoformat(),
             "audit_scope": "READ_ONLY_RESEARCH_NON_PROMOTING",
             "projects_audited": len(reports),
+            "active_projects_audited": sum(x["lifecycle"]=="active" for x in reports),
+            "historical_projects_audited": sum(x["lifecycle"]=="historical_only" for x in reports),
             "source_errors_count": sum(len(x["source_errors"]) for x in reports),
             "project_reports": reports,
             "production_files_modified": False, "live_strategy_promoted": False,

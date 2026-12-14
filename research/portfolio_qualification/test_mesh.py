@@ -52,8 +52,8 @@ class MeshEvidenceContract(unittest.TestCase):
         books["20pp"]["ticks"].pop()
         self.assertEqual(h054_band_study(state)["status"],"SHADOW_WINDOWS_UNMATCHED_OR_INVALID")
 
-    def test_all_ten_projects_have_native_source_contracts(self):
-        self.assertEqual(len(NATIVE_SOURCES), 11)
+    def test_all_active_and_historical_projects_have_native_source_contracts(self):
+        self.assertEqual(len(NATIVE_SOURCES), 14)
         from research.portfolio_qualification.audit import load_catalog
         self.assertEqual(set(NATIVE_SOURCES),
                          {p["name"] for p in load_catalog()["projects"]})
