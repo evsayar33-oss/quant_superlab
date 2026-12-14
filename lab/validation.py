@@ -49,6 +49,35 @@ def _matrix(runs: dict, index) -> tuple[pd.DataFrame, pd.DataFrame]:
     return R, TO
 
 
+def selection_significance(runs, index, bench, *, warm, n_trials, oos):
+    """Official selection-risk diagnostics on observed returns, never imputed zeros.
+
+    Distinguish missing observations from genuine flat returns. These are
+    historical diagnostics of the searched family, not prospective evidence.
+    Failed variants remain counted in n_trials; missing cells cannot become wins.
+    """
+    raw = pd.DataFrame({key: value[0] for key, value in runs.items()}).reindex(index).iloc[warm:]
+    observed_bench = bench.reindex(raw.index)
+    gaps = int((~np.isfinite(raw.to_numpy(dtype=float))).sum())
+    benchmark_gaps = int((~np.isfinite(observed_bench.to_numpy(dtype=float))).sum())
+    complete = bool(len(raw) and len(raw.columns) and not gaps and not benchmark_gaps)
+    audit = {"status": "OBSERVED_COMPLETE" if complete else "INSUFFICIENT_OBSERVED_RETURNS",
+             "missing_or_nonfinite_candidate_cells": gaps,
+             "missing_or_nonfinite_benchmark_cells": benchmark_gaps,
+             "rows": len(raw), "observed_variants": len(raw.columns),
+             "registered_trials": n_trials, "missing_cells_zero_filled": 0,
+             "independent_prospective_evidence": False}
+    if not complete:
+        return {"dsr": 0.0, "pbo": None, "reality_check_p": None,
+                "pbo_coverage": None, "selection_significance_audit": audit}
+    srs = list((raw.mean() / raw.std().replace(0, np.nan)).dropna())
+    return {"dsr": metrics.dsr(oos, n_trials, srs),
+            "pbo": metrics.pbo(raw) if n_trials > 1 else None,
+            "reality_check_p": metrics.reality_check(raw, observed_bench) if n_trials > 1 else None,
+            "pbo_coverage": metrics.pbo_coverage(raw) if n_trials > 1 else None,
+            "selection_significance_audit": audit}
+
+
 def walk_forward(R: pd.DataFrame, TO: pd.DataFrame, train_years=3.0, test_months=6, warm=None, ppy=None):
     ppy = ppy or metrics.ann()
     idx = R.index
@@ -145,6 +174,8 @@ def _verdict(rep: dict, *, research_only: bool) -> tuple[str, list[str]]:
           "missing simulated model handoff transaction cost accounting")
     main_sr = rep["gate_sharpe"]
     check(o["years"] >= g["min_oos_years"], f"OOS too short ({o['years']}y < {g['min_oos_years']}y)")
+    check(rep.get("selection_significance_audit", {}).get("status", "LEGACY")
+          in ("OBSERVED_COMPLETE", "LEGACY"), "selection significance lacks observed complete returns")
     check(rep["dsr"] >= g["min_dsr"], f"DSR {rep['dsr']} < {g['min_dsr']} (luck not excluded after {rep['n_trials']} trials)")
     check(main_sr >= g["min_oos_sharpe"], f"OOS Sharpe ({rep['gate_sharpe_basis']}) {main_sr} < {g['min_oos_sharpe']}")
     dd = min(o["max_dd"], (rep.get("oos_usd") or {}).get("max_dd", 0))   # worst of local and USD
@@ -186,6 +217,8 @@ def _verdict(rep: dict, *, research_only: bool) -> tuple[str, list[str]]:
     # that the trading hypothesis failed or that the CI pipeline crashed.
     if proof.get("independent_fold_count", 0) == 0:
         return "WATCH", why + ["INSUFFICIENT_OOS_HISTORY_NO_FOLDS"]
+    if rep.get("selection_significance_audit", {}).get("status") == "INSUFFICIENT_OBSERVED_RETURNS":
+        return "WATCH", why + ["INSUFFICIENT_OBSERVED_SELECTION_EVIDENCE"]
     soft = main_sr > 0 and rep["dsr"] >= 0.5 and o["years"] >= 1
     return ("WATCH" if soft else "REJECT"), why
 
@@ -244,7 +277,6 @@ def validate(spec: dict, p: Panel, costs: Costs, train_years: float = 3.0, test_
     errors.update(strict["errors"])
     R, TO = _matrix(runs, p.index)
     n_trials = max(strict["trials"], len(R.columns))
-    trial_srs = list((R.mean() / R.std().replace(0, np.nan)).dropna())
     ew = CD.StrategyCandidate("equal_weight")
     bench = list(CD.run_all(ew, p, ew.variants(), costs, workers=1)[0].values())[0][0]
     b_oos = bench.reindex(oos.index).fillna(0) if len(oos) else bench
@@ -275,8 +307,8 @@ def validate(spec: dict, p: Panel, costs: Costs, train_years: float = 3.0, test_
     basis = ("USD, excess of US T-bill" if local_ccy else "excess of T-bill") if rf is not None else \
         ("USD" if local_ccy else "raw")
 
-    pbo_v = metrics.pbo(R.iloc[int(ppy):]) if n_trials > 1 else None
-    rc = metrics.reality_check(R.iloc[int(ppy):], bench) if n_trials > 1 else None
+    significance = selection_significance(runs, p.index, bench, warm=int(ppy),
+                                          n_trials=n_trials, oos=oos)
     full_sweep = (pd.DataFrame({"variant": R.columns, "sharpe": (R.mean() / R.std().replace(0, np.nan) * math.sqrt(ppy)).values})
                   .sort_values("sharpe", ascending=False).head(15).round(3).to_dict("records"))
     rep = {
@@ -311,14 +343,14 @@ def validate(spec: dict, p: Panel, costs: Costs, train_years: float = 3.0, test_
         "full_sample_top": full_sweep,
         "oos": metrics.summary(oos, oos_to, b_oos, rf, gross_weights=strict["gross_weights"]) if has_oos else {"years": 0, "sharpe": 0, "max_dd": 0},
         "oos_usd": metrics.summary(oos_usd, rf=rf, gross_weights=strict["gross_weights"]) if local_ccy and has_oos else None,
-        "gate_sharpe": round(gate_sr, 3),
+        # Decisions use the measured precision, not display-rounded scores.
+        "gate_sharpe": float(gate_sr),
         "gate_sharpe_basis": basis,
-        "dsr": round(metrics.dsr(oos, n_trials, trial_srs), 3) if has_oos else 0.0,
-        "pbo": round(pbo_v, 3) if pbo_v is not None else None,
-        "pbo_coverage": metrics.pbo_coverage(R.iloc[int(ppy):]) if n_trials > 1 else None,
-        "reality_check_p": round(rc, 3) if rc is not None else None,
-        "benchmark": metrics.summary(b_oos) if len(b_oos) > 30 else {"sharpe": 0},
-        "stress_2x_cost": {"sharpe": round(metrics.sharpe(stress), 3) if has_oos else 0.0},
+        **significance,
+        "dsr": significance["dsr"] if has_oos else 0.0,
+        "benchmark": ({**metrics.summary(b_oos), "sharpe": metrics.sharpe(b_oos)}
+                      if len(b_oos) > 30 else {"sharpe": 0}),
+        "stress_2x_cost": {"sharpe": metrics.sharpe(stress) if has_oos else 0.0},
         "bootstrap": block_bootstrap(oos),
         "yearly_sharpe": yearly_sharpe(oos) if has_oos else {},
         "regimes": metrics.regime_breakdown(oos, p.bench, p.macro) if has_oos else {},

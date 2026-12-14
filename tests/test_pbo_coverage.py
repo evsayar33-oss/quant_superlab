@@ -36,5 +36,45 @@ class PboCoverageTests(unittest.TestCase):
             metrics.pbo_coverage(pd.DataFrame({"a": [0.1]}), S=15)
 
 
+class OfficialSignificanceTests(unittest.TestCase):
+    def test_candidate_or_benchmark_gap_is_not_zero_return(self):
+        from lab import validation
+        idx = pd.date_range("2020-01-01", periods=400)
+        rng = np.random.default_rng(42)
+        a = pd.Series(rng.normal(0.001, 0.01, 400), index=idx)
+        b = a.copy()
+        b.iloc[100] = np.nan
+        runs = {"a": (a, a*0, None), "b": (b, a*0, None)}
+        report = validation.selection_significance(runs, idx, a*0, warm=20, n_trials=2, oos=a)
+        self.assertEqual(report["selection_significance_audit"]["missing_or_nonfinite_candidate_cells"], 1)
+        self.assertEqual(report["selection_significance_audit"]["missing_cells_zero_filled"], 0)
+        self.assertIsNone(report["pbo"])
+        self.assertIsNone(report["reality_check_p"])
+        self.assertEqual(report["dsr"], 0)
+        runs["b"] = (a, a*0, None)
+        bench = a*0
+        bench.iloc[120] = np.nan
+        report = validation.selection_significance(runs, idx, bench, warm=20, n_trials=2, oos=a)
+        self.assertEqual(report["selection_significance_audit"]["missing_or_nonfinite_benchmark_cells"], 1)
+        self.assertIsNone(report["reality_check_p"])
+
+    def test_observed_flat_return_is_valid_and_all_attempts_are_counted(self):
+        from lab import validation
+        idx = pd.date_range("2020-01-01", periods=400)
+        a = pd.Series(np.random.default_rng(5).normal(.001, .01, 400), index=idx)
+        runs = {"a": (a, a*0, None), "flat": (a*0, a*0, None)}
+        report = validation.selection_significance(runs, idx, a*0, warm=20, n_trials=3, oos=a)
+        audit = report["selection_significance_audit"]
+        self.assertEqual(audit["status"], "OBSERVED_COMPLETE")
+        self.assertEqual(audit["registered_trials"], 3)
+        self.assertEqual(audit["observed_variants"], 2)
+        self.assertFalse(audit["independent_prospective_evidence"])
+        self.assertIsNone(report["pbo"])  # one non-flat candidate is not enough
+
+    def test_finite_bootstrap_never_claims_zero_p_value(self):
+        x = pd.DataFrame({"strong": np.full(120, 0.01)})
+        self.assertAlmostEqual(metrics.reality_check(x, n=99), 0.01)
+
+
 if __name__ == "__main__":
     unittest.main()
