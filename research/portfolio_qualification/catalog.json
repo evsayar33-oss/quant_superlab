@@ -230,7 +230,8 @@
           "rebalance_band"
         ]
       ],
-      "source_visibility": "public"
+      "source_visibility": "public",
+      "lifecycle": "historical_only"
     },
     {
       "name": "us_f1_bot",
@@ -321,7 +322,8 @@
           "drawdown_risk"
         ]
       ],
-      "source_visibility": "public"
+      "source_visibility": "public",
+      "lifecycle": "historical_only"
     },
     {
       "name": "tier1_quant_terminal",
@@ -484,6 +486,126 @@
         [
           "capital_flow",
           "risk_regime"
+        ]
+      ],
+      "source_visibility": "public"
+    },
+    {
+      "name": "bist_scanner",
+      "domain": "fundamental_event_shock",
+      "scope": "Market-wide fundamental disclosures, ownership and event attribution; prices are outcome marks, not technical entry triggers",
+      "profile": "fsi_scanner",
+      "feeds": {
+        "latest": [
+          "fsi-state",
+          "latest.json"
+        ],
+        "checkpoint": [
+          "fsi-state",
+          "checkpoint.json"
+        ]
+      },
+      "families": [
+        "fundamental_disclosure",
+        "ownership_event",
+        "fundamental_event_attribution"
+      ],
+      "missing": [
+        "Native checkpoint summary is not independent outcome or causality proof",
+        "Point-in-time source availability and event controls"
+      ],
+      "allowed_singletons": [
+        "fundamental_disclosure",
+        "ownership_event"
+      ],
+      "allowed_pairs": [
+        [
+          "fundamental_disclosure",
+          "ownership_event"
+        ],
+        [
+          "fundamental_disclosure",
+          "fundamental_event_attribution"
+        ]
+      ],
+      "source_visibility": "public"
+    },
+    {
+      "name": "US_SCANNER",
+      "domain": "fundamental_event_shock",
+      "scope": "Market-wide fundamental disclosures, ownership and event attribution; prices are outcome marks, not technical entry triggers",
+      "profile": "fsi_scanner",
+      "feeds": {
+        "latest": [
+          "fsi-state",
+          "latest.json"
+        ],
+        "checkpoint": [
+          "fsi-state",
+          "checkpoint.json"
+        ]
+      },
+      "families": [
+        "fundamental_disclosure",
+        "ownership_event",
+        "fundamental_event_attribution"
+      ],
+      "missing": [
+        "Native checkpoint summary is not independent outcome or causality proof",
+        "Point-in-time source availability and event controls"
+      ],
+      "allowed_singletons": [
+        "fundamental_disclosure",
+        "ownership_event"
+      ],
+      "allowed_pairs": [
+        [
+          "fundamental_disclosure",
+          "ownership_event"
+        ],
+        [
+          "fundamental_disclosure",
+          "fundamental_event_attribution"
+        ]
+      ],
+      "source_visibility": "public"
+    },
+    {
+      "name": "temel_islem",
+      "domain": "fundamental_macro_market_context",
+      "scope": "First-observed macro, fundamental and native flow research; prospective outcomes not inferred from proxy coverage",
+      "profile": "temel_islem",
+      "feeds": {
+        "latest": [
+          "research/forward-evidence",
+          "research_reviews/prospective/latest.json"
+        ],
+        "coverage": [
+          "research/forward-evidence",
+          "coverage/latest.json"
+        ]
+      },
+      "families": [
+        "macro_release_surprise",
+        "fundamental_event",
+        "native_flow"
+      ],
+      "missing": [
+        "Independent prospective checkpoints and calibrated costs"
+      ],
+      "allowed_singletons": [
+        "macro_release_surprise",
+        "fundamental_event",
+        "native_flow"
+      ],
+      "allowed_pairs": [
+        [
+          "macro_release_surprise",
+          "native_flow"
+        ],
+        [
+          "fundamental_event",
+          "native_flow"
         ]
       ],
       "source_visibility": "public"

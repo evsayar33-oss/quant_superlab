@@ -40,6 +40,9 @@ MAX_ROWS = 25000
 # Primary/secondary sources have different roles. No retrospective first-seen
 # observation is created from old snapshots on installation day.
 NATIVE_SOURCES = {
+    "bist_scanner": (("latest","fsi-state","latest.json",True),("checkpoint","fsi-state","checkpoint.json",True)),
+    "US_SCANNER": (("latest","fsi-state","latest.json",True),("checkpoint","fsi-state","checkpoint.json",True)),
+    "temel_islem": (("latest","research/forward-evidence","research_reviews/prospective/latest.json",True),("coverage","research/forward-evidence","coverage/latest.json",True)),
     "temel_eaverse": (
         ("latest", "@default", "state/latest.json", True),
         ("coverage", "@default", "state/coverage_forward/report.json", False),
@@ -240,7 +243,11 @@ def native_summary(repo, contents):
     j = {k: json_obj(raw) for k, raw in contents.items()}
     m = {}
     asof = None
-    if repo == "quant_superlab":
+    if repo in ("bist_scanner","US_SCANNER","temel_islem"):
+        from .native_fleet import summarize
+        m=summarize(repo,j,{k:{"bytes":len(v),"sha256":hashlib.sha256(v).hexdigest()} for k,v in contents.items()})
+        asof=m.get("observed_at")
+    elif repo == "quant_superlab":
         a = j.get("registry", {}).get("hypotheses", {})
         if not isinstance(a, dict):
             a = {}
@@ -565,6 +572,9 @@ def tier1_asof_flow_study(raw):
 
 
 def native_study(repo, contents):
+    if repo in ("bist_scanner","US_SCANNER","temel_islem"):
+        m,_=native_summary(repo,contents)
+        return m
     j = {k: json_obj(raw) for k, raw in contents.items()}
     if repo == "temel_eaverse":
         return {"status": "NATIVE_FUSION_CATALOG_OBSERVED_RESEARCH_ONLY",
@@ -642,6 +652,8 @@ def snapshot(root, repo, release_file=None):
     else:
         status = "OBSERVED_UNPROMOTED"
     summary, source_asof = native_summary(repo, contents)
+    if repo in ("bist_scanner","US_SCANNER","temel_islem") and not summary.get("source_summary_verified"):
+        status="MISSING_REQUIRED_PRIMARY_EVIDENCE"
     stamp = utc(source_asof)
     captured = datetime.now(timezone.utc).isoformat()
     # Aggregate data-shape, source clocks and gaps only, never underlying
