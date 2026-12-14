@@ -21,7 +21,7 @@ def summarize(repo,e,identities):
         return out
     if repo in SCANNERS:
         cp=e.get("checkpoint",{})
-        if (latest.get("schema")!=SCANNERS[repo] or latest.get("research_scope")!="FUNDAMENTAL_ONLY"
+        if (not isinstance(cp,dict) or latest.get("schema")!=SCANNERS[repo] or latest.get("research_scope")!="FUNDAMENTAL_ONLY"
                 or cp.get("schema")!="fsi.checkpoint.v1" or not identities.get("latest")
                 or cp.get("latest")!=identities["latest"] or not stamp(latest.get("asof"))):
             return out
@@ -36,11 +36,13 @@ def summarize(repo,e,identities):
         raw={k:v for k,v in latest.items() if k!="sha256"}
         checksum=hashlib.sha256(json.dumps(raw,sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False).encode()).hexdigest()
         coverage=e.get("coverage",{})
+        if not isinstance(coverage,dict):return out
         observed_at=stamp(coverage.get("observed_at"))
         candidates=latest.get("candidates")
         if (latest.get("schema")!="temel-islem.prospective.v1" or latest.get("kind")!="latest"
                 or latest.get("sha256")!=checksum or latest.get("paper_approved") is not False
-                or latest.get("direction_authorized") is not False or not observed_at or not isinstance(candidates,dict)):
+                or latest.get("direction_authorized") is not False or not observed_at or not isinstance(candidates,dict)
+                or any(not isinstance(x,dict) for x in candidates.values())):
             return out
         out.update(status="NATIVE_PROSPECTIVE_SUMMARY_CHECKSUM_MATCH",source_summary_verified=True,
                    observed_at=observed_at,review_asof=latest.get("as_of_utc"),registered=len(candidates),

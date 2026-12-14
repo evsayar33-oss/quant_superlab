@@ -1,7 +1,7 @@
 import json,hashlib,unittest
-from .native_fleet import summarize
-from .scope import inspect
-from .audit import interpret,load_catalog
+from research.portfolio_qualification.native_fleet import summarize
+from research.portfolio_qualification.scope import inspect
+from research.portfolio_qualification.audit import interpret,load_catalog
 import tempfile
 
 class NativeFleetTests(unittest.TestCase):

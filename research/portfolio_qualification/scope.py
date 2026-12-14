@@ -13,7 +13,7 @@ AXES = ("technical", "fundamental_event", "calculation", "direction",
 PROFILES = {
  "bist_scanner": (None,"fsi_sources.py","fsi_discovery.py","fsi_engine.py","fsi_exit.py","fsi_synthesis.py","fsi_validation.py"),
  "US_SCANNER": (None,"sec_source.py","fsi_discovery.py","fsi_engine.py","fsi_exit.py","fsi_synthesis.py","fsi_validation.py"),
- "temel_islem": ("research_context.py","fundamental.py","research_matrix.py","prospective.py","exit_policy_research.py","research_matrix.py","evidence_audit.py"),
+ "temel_islem": (None,"fundamental.py","research_matrix.py","prospective.py","exit_policy_research.py","research_matrix.py","evidence_audit.py"),
  "quant_superlab": ("lab/indicators.py","lab/fundamentals.py","lab/factor_expansion.py","lab/full_grid.py","lab/trade_engine.py","lab/synthesis.py","lab/strict_oos.py"),
  "eaverse": ("eaverse/indicator_bank.py","eaverse/extended_flow.py","eaverse/parameter_grid.py","eaverse/coverage_forward.py","eaverse/research.py","eaverse/joint_grid.py","eaverse/coverage_forward.py"),
  "early_accumulation_radar": ("research_v4/v18_adaptive.py","research_v4/v18_flow_synthesis.py","research_v4/v18_adaptive.py","research_v4/v18_strategy_coverage.py","research_v4/v18_adaptive.py","research_v4/v18_strategy_coverage.py","research_v4/v18_strategy_forward.py"),
