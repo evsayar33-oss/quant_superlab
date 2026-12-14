@@ -155,6 +155,38 @@ class TestTier1OnlyBridge(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "INVALID_PROSPECTIVE_WINDOW"):
             h.evaluate(e, {}, T)
 
+    def test_v2_closed_window_audit_bound_to_ledger_not_signal_clock(self):
+        import hashlib
+        e=raw_audit()
+        old=e["ledger"]["last_audit_utc"]
+        now=datetime(2026,12,14,8,tzinfo=timezone.utc)
+        stamp=now.isoformat()
+        ledger=e["ledger"]
+        ledger.update(audit_clock_schema="audit-cycle-v2",last_audit_utc=stamp,
+                      last_new_publication_audit_utc=old,last_price_poll_utc=stamp,
+                      last_audit_market_poll_attempted=True)
+        ledger["snapshots"].append({"asset":"BTC","source_hash":None,"observed_utc":stamp,"price":None})
+        def bind():
+            e["summary"].update(audit_clock_schema="audit-cycle-v2",audit_mode="INDEPENDENT_POLL",
+                                as_of_utc=stamp,last_audit_utc=stamp,
+                                last_new_publication_audit_utc=old,admission_window_closed=True,
+                                ledger_canonical_sha256=hashlib.sha256(json.dumps(ledger,sort_keys=True,separators=(",",":"),ensure_ascii=False).encode()).hexdigest())
+        bind()
+        r,events=h.evaluate(e,{},now)
+        self.assertEqual(r["tier1_last_new_publication_audit_utc"],old)
+        self.assertTrue(r["tier1_admission_window_closed"])
+        self.assertEqual(r["replication_leads_not_accepts"],0)
+        self.assertEqual(events,[])
+        ledger["calls"][0]["entry_allowed"]=True
+        with self.assertRaisesRegex(ValueError,"AUDIT_LEDGER_DIGEST_MISMATCH"):
+            h.evaluate(e,{},now)
+        bind(); e["summary"]["audit_mode"]="OFFLINE_REPLAY"
+        with self.assertRaisesRegex(ValueError,"AUDIT_CYCLE_CLOCK_MISMATCH"):
+            h.evaluate(e,{},now)
+        bind();ledger["snapshots"].clear();bind()
+        with self.assertRaisesRegex(ValueError,"AUDIT_POLL_EVIDENCE_MISSING"):
+            h.evaluate(e,{},now)
+
     def test_only_sealed_final_research_only_study_decisions(self):
         e = raw_audit()
         final = {

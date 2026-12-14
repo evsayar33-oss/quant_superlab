@@ -222,7 +222,31 @@ def validate_source(evidence, when):
     observed = utc(ledger["last_audit_utc"])
     if not st < en or asof > when or observed > when:
         raise ValueError("H120_INVALID_PROSPECTIVE_WINDOW")
-    if abs((asof - observed).total_seconds()) > 3600:
+    # The producer's v2 clock is an actual independent audit cycle, not a
+    # newly admitted signal. The original observation clock remains separate.
+    # Do not accept mixed-version, offline or unbound summaries.
+    if "audit_clock_schema" in summary or "audit_clock_schema" in ledger:
+        if (summary.get("audit_clock_schema") != "audit-cycle-v2"
+                or ledger.get("audit_clock_schema") != "audit-cycle-v2"
+                or summary.get("audit_mode") != "INDEPENDENT_POLL"
+                or ledger.get("last_audit_market_poll_attempted") is not True
+                or utc(summary["last_audit_utc"]) != observed
+                or utc(ledger["last_price_poll_utc"]) != observed
+                or asof != observed):
+            raise ValueError("H120_AUDIT_CYCLE_CLOCK_MISMATCH")
+        actual = hashlib.sha256(json.dumps(ledger, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+        if summary.get("ledger_canonical_sha256") != actual:
+            raise ValueError("H120_AUDIT_LEDGER_DIGEST_MISMATCH")
+        signal_clock = ledger.get("last_new_publication_audit_utc")
+        if (summary.get("last_new_publication_audit_utc") != signal_clock
+                or (signal_clock is not None and not st <= utc(signal_clock) < en)
+                or (signal_clock is not None and utc(signal_clock) > observed)
+                or summary.get("admission_window_closed") is not (observed >= en)):
+            raise ValueError("H120_AUDIT_SIGNAL_CLOCK_MISMATCH")
+        if not any(x.get("source_hash") is None and utc(x["observed_utc"]) == observed
+                   for x in ledger["snapshots"]):
+            raise ValueError("H120_AUDIT_POLL_EVIDENCE_MISSING")
+    elif abs((asof - observed).total_seconds()) > 3600:
         raise ValueError("H120_SUMMARY_LEDGER_OUT_OF_SYNC")
     if not isinstance(ledger.get("calls"), list) or not isinstance(ledger.get("snapshots"), list):
         raise ValueError("H120_AUDIT_CALLS_OR_PRICE_SNAPSHOTS_MISSING")
@@ -445,6 +469,10 @@ def evaluate(evidence, previous, now):
         "schema": SCHEMA,
         "asof_utc": now.isoformat(),
         "tier1_audit_utc": observed.isoformat(),
+        "tier1_last_new_publication_audit_utc": evidence["ledger"].get("last_new_publication_audit_utc"),
+        "tier1_last_price_poll_utc": evidence["ledger"].get("last_price_poll_utc"),
+        "tier1_audit_clock_schema": evidence["ledger"].get("audit_clock_schema","legacy"),
+        "tier1_admission_window_closed": observed >= utc(evidence["summary"]["end_utc"]),
         "audit_age_hours": round(gap_h, 2),
         "source": UPSTREAM, "source_commits": evidence["source_commits"],
         "source_hashes": evidence["source_hashes"],
