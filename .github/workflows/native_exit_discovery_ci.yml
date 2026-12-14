@@ -16,3 +16,8 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest discover -s tests -p test_exit_policy_research.py -v
       - run: python -m py_compile lab/robustness.py lab/exit_policy_research.py
+      - name: Read verified real peer reports and construct finite hypotheses
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/fix/native-exit-discovery-peer-')
+        env:
+          PEER_EXIT_LEARNING: '1'
+        run: python -c "from lab.exit_policy_research import load_peer_designs; p=load_peer_designs(); assert p, 'No verified eligible peer research source'; print('PEER_LIVE_SOURCE_VERIFIED', len(p))"

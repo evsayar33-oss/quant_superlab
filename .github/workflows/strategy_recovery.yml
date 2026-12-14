@@ -43,6 +43,8 @@ jobs:
           fi
       - name: Bounded real-data historical replay
         if: github.event_name != 'pull_request'
+        env:
+          PEER_EXIT_LEARNING: '1'
         run: |
           if [ "${{ github.ref }}" = refs/heads/main ]; then
             python -m lab.strategy_recovery --state-dir "$RUNNER_TEMP/recovery-state/recovery-evidence" --output recovery-results.json
