@@ -1,0 +1,45 @@
+name: H005 public membership proxy audit (RESEARCH ONLY)
+on:
+  schedule:
+    - cron: '15 13 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: [main, "fix/h005-public-proxy-*"]
+    paths:
+      - 'lab/membership_proxy_audit.py'
+      - 'tests/test_membership_proxy_audit.py'
+      - '.github/workflows/h005_public_proxy.yml'
+  pull_request:
+    paths:
+      - 'lab/membership_proxy_audit.py'
+      - 'tests/test_membership_proxy_audit.py'
+      - '.github/workflows/h005_public_proxy.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'exchange-calendars>=4.8,<5' pyyaml
+      - run: python -m unittest discover -s tests -p test_membership_proxy_audit.py -v
+      - name: Read actual latest completed NYSE session, not today's future close
+        if: github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$GITHUB_REF" == refs/heads/fix/h005-public-proxy-* ]]; then args+=(--require-comparable); fi
+          python -m lab.membership_proxy_audit --out out/h005_public_proxy/receipt.json "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && github.ref == 'refs/heads/main'
+        with:
+          name: h005-public-proxy-${{ github.run_id }}
+          path: out/h005_public_proxy/receipt.json
+          retention-days: 7
+          if-no-files-found: warn
