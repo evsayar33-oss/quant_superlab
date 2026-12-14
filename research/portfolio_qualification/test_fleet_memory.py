@@ -3,6 +3,7 @@ import base64
 import hashlib
 from datetime import datetime,timezone
 from pathlib import Path
+from unittest.mock import patch
 import tempfile
 import unittest
 from research.portfolio_qualification import fleet_memory as m
@@ -46,6 +47,34 @@ class FleetMemoryTests(unittest.TestCase):
             path=next(p.glob("journal-*.jsonl"))
             path.write_text(path.read_text().replace('"total_actual_tests":100','"total_actual_tests":999',1))
             with self.assertRaises(ValueError):m.read_history(p)
+
+    def test_existing_receipt_proof_upgrade_is_not_new_observation(self):
+        repo=m.OWNER+"/example"; scope=[repo,"main","evidence.json"]
+        project={"name":"example","source_visibility":"public"}
+        now=datetime(2026,12,14,15,tzinfo=timezone.utc)
+        row={"repo":repo,"status":"SOURCE_RECEIPT_OBSERVED","receipt_identity":"b"*64,
+             "source_scope":scope,"source_pin":"a"*40,"source_observed_at":"2026-12-14T12:00:00+00:00",
+             "health_observed_at":"2026-12-14T14:00:00+00:00","native_blob_proof":"NATIVE_BLOB_UNAVAILABLE"}
+        with tempfile.TemporaryDirectory() as td, patch.object(m,"source",side_effect=lambda *args:dict(row)):
+            root=Path(td)
+            first=m.collect(root,[project],now=now,write=True)
+            self.assertEqual(first["new_receipts"],1)
+            row["native_blob_proof"]="NATIVE_BLOB_CONTENT_VERIFIED"
+            upgraded=m.collect(root,[project],now=now,write=True)
+            self.assertEqual(upgraded["new_receipts"],0)
+            self.assertEqual(upgraded["proof_upgrades"],1)
+            self.assertEqual(upgraded["durable_content_verified_count"],1)
+            self.assertEqual(upgraded["durable_records"],2)
+            row["native_blob_proof"]="NATIVE_BLOB_UNAVAILABLE"
+            later=m.collect(root,[project],now=now,write=True)
+            self.assertEqual(later["proof_upgrades"],0)
+            self.assertEqual(later["native_blob_content_verified_count"],0)
+            self.assertEqual(later["durable_content_verified_count"],1)
+            self.assertEqual(later["durable_records"],2)
+            row["native_blob_proof"]="NATIVE_BLOB_CONTENT_VERIFIED"
+            self.assertEqual(m.collect(root,[project],now=now,write=True)["proof_upgrades"],0)
+            self.assertFalse(later["full_trial_ledger_verified"])
+            self.assertFalse(later["trade_authorized"])
 
     def test_native_blob_mismatch_is_not_verified(self):
         raw=b"native public evidence";pin=hashlib.sha1(f"blob {len(raw)}\0".encode()+raw).hexdigest()

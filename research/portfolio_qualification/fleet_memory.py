@@ -43,6 +43,12 @@ def stamp(value):
 NATIVE_BYTE_CAP=16*1024*1024
 
 
+def verified_proof(row):
+    expected=("NATIVE_RELEASE_CONTENT_VERIFIED" if row["source_scope"][1]=="@release"
+              else "NATIVE_BLOB_CONTENT_VERIFIED")
+    return row.get("native_blob_proof")==expected
+
+
 def public_bytes(url, accept):
     """Bounded public-only content transport; no credentials."""
     with urlopen(Request(url,headers={"User-Agent":"qs-fleet-public/1","Accept":accept}),timeout=30) as response:
@@ -160,10 +166,17 @@ def read_history(root):
                 if len(scope)!=3 or scope[0]!=row["repo"]:raise ValueError("fleet receipt scope mismatch")
                 prior=clocks.get(scope)
                 if prior and clock<prior[0]:raise ValueError("fleet receipt clock rewind")
-                if prior and clock==prior[0]:
+                if row.get("proof_upgrade",False):
+                    if (not prior or clock!=prior[0] or identity not in prior[1]
+                            or prior[1][identity] or not verified_proof(row)
+                            or row.get("independent_trial_proven") is not False
+                            or row.get("trade_authorized") is not False):
+                        raise ValueError("invalid fleet proof upgrade")
+                    prior[1][identity]=True
+                elif prior and clock==prior[0]:
                     if identity in prior[1]:raise ValueError("fleet receipt repeated")
-                    prior[1].add(identity)
-                else:clocks[scope]=(clock,{identity})
+                    prior[1][identity]=verified_proof(row)
+                else:clocks[scope]=(clock,{identity:verified_proof(row)})
                 last=row["sha256"];count+=1
     return last,clocks,count
 
@@ -177,7 +190,7 @@ def collect(root,projects=None,fetch=get_text,token=None,now=None,write=False):
     last,clocks,count=read_history(root)
     with ThreadPoolExecutor(max_workers=4) as pool:
         rows=list(pool.map(lambda p:source(p,fetch,token),projects))
-    new=[];report=[]
+    new=[];report=[];upgrades=0
     for row in sorted(rows,key=lambda x:x["repo"]):
         result={"repo":row["repo"],"status":row["status"]}
         if row["status"]=="SOURCE_RECEIPT_OBSERVED":
@@ -186,7 +199,17 @@ def collect(root,projects=None,fetch=get_text,token=None,now=None,write=False):
             result["native_blob_proof"]=row["native_blob_proof"]
             if clock>now or stamp(row["health_observed_at"])>now:result["status"]="FUTURE_SOURCE_CLOCK"
             elif prior and clock<prior[0]:result["status"]="OLDER_RECEIPT_NOT_APPENDED"
-            elif prior and clock==prior[0] and identity in prior[1]:result["status"]="UNCHANGED_RECEIPT_NOT_APPENDED"
+            elif prior and clock==prior[0] and identity in prior[1]:
+                result["durable_content_verified"]=prior[1][identity]
+                if not prior[1][identity] and verified_proof(row):
+                    entry={**row,"schema":SCHEMA,"collected_at":now.isoformat(),
+                           "same_observation_revision":False,"proof_upgrade":True,
+                           "independent_trial_proven":False,"trade_authorized":False,"prev_sha256":last}
+                    entry["sha256"]=digest(entry);last=entry["sha256"];new.append(entry)
+                    upgrades+=1
+                    result["status"]="EXISTING_RECEIPT_PROOF_UPGRADED"
+                    result["durable_content_verified"]=write
+                else:result["status"]="UNCHANGED_RECEIPT_NOT_APPENDED"
             else:
                 revision=bool(prior and clock==prior[0])
                 entry={**row,"schema":SCHEMA,"collected_at":now.isoformat(),
@@ -194,6 +217,7 @@ def collect(root,projects=None,fetch=get_text,token=None,now=None,write=False):
                        "trade_authorized":False,"prev_sha256":last}
                 entry["sha256"]=digest(entry);last=entry["sha256"];new.append(entry)
                 result["status"]="SOURCE_REVISION" if revision else "NEW_SOURCE_RECEIPT"
+                result["durable_content_verified"]=write and verified_proof(row)
         report.append(result)
     if write and new:
         root.mkdir(parents=True,exist_ok=True)
@@ -205,7 +229,9 @@ def collect(root,projects=None,fetch=get_text,token=None,now=None,write=False):
         verified,_,total=read_history(root)
         if verified!=last or total!=count+len(new):raise ValueError("fleet append readback mismatch")
     result={"schema":SCHEMA,"asof":now.isoformat(),"active_catalog_repositories":len(projects),
-            "new_receipts":len(new),"durable_records":count+len(new) if write else count,
+            "new_receipts":len(new)-upgrades,"proof_upgrades":upgrades,
+            "durable_records":count+len(new) if write else count,
+            "durable_content_verified_count":sum(x.get("durable_content_verified") is True for x in report),
             "repos":report,"private_data_exported":False,"full_trial_ledger_verified":False,
             "native_blob_content_verified_count":sum(x.get("native_blob_proof")=="NATIVE_BLOB_CONTENT_VERIFIED" for x in report),
             "native_release_content_verified_count":sum(x.get("native_blob_proof")=="NATIVE_RELEASE_CONTENT_VERIFIED" for x in report),
