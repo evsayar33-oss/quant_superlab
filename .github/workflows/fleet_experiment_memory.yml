@@ -24,6 +24,9 @@ jobs:
           python-version: '3.12'
       - run: python -m unittest research.portfolio_qualification.test_fleet_memory -v
       - name: Read current public native receipts without writing
+        # On main the persistent writer makes the one live collection pass.
+        # Do not consume the unauthenticated content API budget twice.
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -60,7 +63,7 @@ jobs:
             git worktree add --detach "$R" HEAD
           fi
           echo "FLEET_STATE=$R" >> "$GITHUB_ENV"
-      - name: Append only new source receipts
+      - name: Append new receipts and verified proof upgrades
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
