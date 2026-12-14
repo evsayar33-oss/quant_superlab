@@ -614,8 +614,12 @@ def ear_batches(api,manifest,manifest_loc,tmp):
     for i,r in enumerate(manifest['shards']):
         rawsha=required_sha(r['sha256']);size=r['bytes'];base=f'v18-shard-{i:06d}-{rawsha}'
         if r['name']!=f'ledger-{i:06d}.jsonl' or type(size) is not int or not 0<size<=8*MIB:raise ValueError('EAR_SHARD_MANIFEST')
-        packed=r.get('encoding')=='gzip';transport=required_sha(r['transport_sha256']) if packed else rawsha
-        name=base+('-'+transport+'.jsonl.gz' if packed else '.jsonl')
+        encoding=r.get('encoding')
+        if encoding not in (None,'gzip','zstd'):raise ValueError('EAR_SHARD_ENCODING')
+        packed=encoding is not None
+        transport=required_sha(r['transport_sha256']) if packed else rawsha
+        suffix={'gzip':'.jsonl.gz','zstd':'.jsonl.zst'}.get(encoding,'.jsonl')
+        name=base+('-'+transport if packed else '')+suffix
         tsize=r['transport_bytes'] if packed else size
         if r['asset']!=name or type(tsize) is not int or not 0<tsize<=size:raise ValueError('EAR_SHARD_TRANSPORT')
         tag=EAR_TAG if i<900 else EAR_TAG+f'-{i//900:06d}'
@@ -623,8 +627,11 @@ def ear_batches(api,manifest,manifest_loc,tmp):
         path=tmp/name
         api.download(loc['url'],path,tsize,sha=transport)
         try:
-            with (gzip.open(path,'rb') if packed else path.open('rb')) as f:raw=f.read(size+1)
-            if len(raw)!=size or hashlib.sha256(raw).hexdigest()!=rawsha:raise ValueError('EAR_LOGICAL_SHA')
+            with (ev.checkpoint_stream(path) if packed else path.open('rb')) as f:
+                raw=f.read(size+1)
+                # Raise inside the stream context so an oversized zstd frame
+                # is terminated instead of waiting for unread output.
+                if len(raw)!=size or hashlib.sha256(raw).hexdigest()!=rawsha:raise ValueError('EAR_LOGICAL_SHA')
             for line in raw.splitlines():
                 obj=json.loads(line);h=obj.pop('sha256');clock=obj['scan_utc_ms']
                 if obj['prev_sha256']!=prior or digest(obj)!=h or clock<=last:raise ValueError('EAR_CHAIN_INTEGRITY')

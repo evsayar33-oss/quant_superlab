@@ -69,6 +69,33 @@ class LibraryTests(unittest.TestCase):
             rows[1]['sha256']='a'*64
             with self.assertRaises(ValueError):list(L.ear_batches(api,man,{},Path(d)))
 
+    def test_ear_zstd_shard_verified_without_changing_logical_chain(self):
+        import subprocess
+        api=FakeDownload()
+        batch={'observed_ms':1,'attempts':[],'payload':'a'*4000}
+        item={'observed_ms':1,'scan_utc_ms':1,'prev_sha256':'GENESIS',
+              'compressed':base64.b64encode(zlib.compress(L.canonical(batch))).decode()}
+        h=L.digest(item);item['sha256']=h
+        raw=L.canonical(item)+b'\n'
+        encoded=subprocess.run(['zstd','-q','-9','-c'],input=raw,check=True,capture_output=True).stdout
+        rawsha=hashlib.sha256(raw).hexdigest();transport=hashlib.sha256(encoded).hexdigest()
+        asset=f'v18-shard-000000-{rawsha}-{transport}.jsonl.zst'
+        row={'name':'ledger-000000.jsonl','asset':asset,'sha256':rawsha,'bytes':len(raw),
+             'encoding':'zstd','transport_sha256':transport,'transport_bytes':len(encoded)}
+        manifest={'schema':'EAR.v18.archive.v1','shards':[row]}
+        url=f'https://github.com/{L.OWNER}/early_accumulation_radar/releases/download/{L.EAR_TAG}/{asset}'
+        api.assets[url]=encoded
+        with tempfile.TemporaryDirectory() as d:
+            out=list(L.ear_batches(api,manifest,{},Path(d)))
+            self.assertEqual(out[0][0],batch)
+            self.assertEqual(out[0][1],h)
+            self.assertFalse(list(Path(d).iterdir()))
+            row['bytes']-=1
+            with self.assertRaises(ValueError):list(L.ear_batches(api,manifest,{},Path(d)))
+            row['bytes']+=1
+            row['encoding']='unknown'
+            with self.assertRaises(ValueError):list(L.ear_batches(api,manifest,{},Path(d)))
+
     @patch.object(L.ev, "available_bytes", return_value=1024 * 1024)
     def test_guardian_archives_locator_and_verified_exact_zip_retrieval(self, _available_bytes):
         api=FakeDownload();repo='quant_superlab';aid='1234';tag='evidence-archive-2'
