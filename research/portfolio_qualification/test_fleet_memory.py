@@ -3,7 +3,7 @@ from datetime import datetime,timezone
 from pathlib import Path
 import tempfile
 import unittest
-from . import fleet_memory as m
+from research.portfolio_qualification import fleet_memory as m
 
 class FleetMemoryTests(unittest.TestCase):
     def test_receipt_identity_dedup_revision_and_private_denial(self):
