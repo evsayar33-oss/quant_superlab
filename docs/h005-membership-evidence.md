@@ -14,3 +14,21 @@ For a new native lane, first validate a current full roster exported by the admi
 `python -m lab.membership_receipts --receipt PATH --sha256 TRUSTED_SHA256 --session YYYY-MM-DD --decision-at ISO_UTC --symbol AAPL --symbol BRK-B`
 
 An unavailable, stale, future, incomplete, duplicate, or ETF-proxy receipt fails closed. Do not commit full licensed rosters into the repository. This verifier does not fetch or authorize a data subscription. Passing it establishes a validated input for the exact session, not that the native lane registered a strategy or collected a market outcome.
+
+
+## Scoped candidate eligibility (third independent intake route)
+
+H005 uses a declared 30-symbol universe. For this research question an independently
+authenticated explicit membership answer for every frozen candidate is sufficient
+to establish candidate eligibility; it does not establish a complete index roster.
+The candidate receipt requires source hash, source URL, exact effective session,
+publication and acquisition clocks, explicit yes/no answer, retention approval and
+complete coverage of the declared universe. Absence from an ETF or partial index
+list cannot prove non-membership. No source acquisition or strategy approval is
+implied by receipt verification.
+
+`python -m lab.membership_receipts --candidate-receipt PATH --sha256 TRUSTED_SHA256 --session YYYY-MM-DD --decision-at ISO_UTC --symbol AAPL --symbol BRK-B`
+
+Supply every symbol in the declared universe. This path does not modify existing
+shadow ledgers or generate a prospective observation; native execution still
+requires independently verified intake and a frozen consumer.
