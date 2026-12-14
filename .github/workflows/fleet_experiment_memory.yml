@@ -1,0 +1,74 @@
+name: Federated native receipt memory (NO ORDERS)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '37 */4 * * *'
+  push:
+    branches: [main, 'fix/native-fleet-experiment-memory-*']
+    paths: ['research/portfolio_qualification/fleet_memory.py','research/portfolio_qualification/test_fleet_memory.py','.github/workflows/fleet_experiment_memory.yml']
+  pull_request:
+    paths: ['research/portfolio_qualification/fleet_memory.py','research/portfolio_qualification/test_fleet_memory.py','.github/workflows/fleet_experiment_memory.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'fleet-receipt-memory-writer' || format('fleet-receipt-memory-ci-{0}', github.run_id) }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest research.portfolio_qualification.test_fleet_memory -v
+      - name: Read current public native receipts without writing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m research.portfolio_qualification.fleet_memory --root "$RUNNER_TEMP/empty-memory" --out out/fleet_memory.json
+          python - <<'PY'
+          import json
+          r=json.load(open("out/fleet_memory.json"))
+          assert r["active_catalog_repositories"]==12
+          assert not r["private_data_exported"] and not r["trade_authorized"]
+          assert any(x["status"]=="NEW_SOURCE_RECEIPT" for x in r["repos"]),r
+          PY
+  persist:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore isolated receipt memory branch
+        run: |
+          set -euo pipefail
+          R="$RUNNER_TEMP/fleet-memory"; B=research/fleet-experiment-memory
+          if git ls-remote --exit-code --heads origin "$B"; then
+            git fetch --depth=1 origin "refs/heads/$B"
+            git worktree add --detach "$R" FETCH_HEAD
+          else
+            rc=$?
+            test "$rc" = 2
+            git worktree add --detach "$R" HEAD
+          fi
+          echo "FLEET_STATE=$R" >> "$GITHUB_ENV"
+      - name: Append only new source receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m research.portfolio_qualification.fleet_memory --root "$FLEET_STATE/fleet_memory" --out "$RUNNER_TEMP/fleet_memory.json" --write
+          git -C "$FLEET_STATE" config user.name 'github-actions[bot]'
+          git -C "$FLEET_STATE" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C "$FLEET_STATE" add fleet_memory
+          if ! git -C "$FLEET_STATE" diff --cached --quiet; then
+            git -C "$FLEET_STATE" commit -m 'research: append verified public receipt identities [skip ci]'
+            git -C "$FLEET_STATE" push origin HEAD:refs/heads/research/fleet-experiment-memory
+          fi
