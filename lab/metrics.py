@@ -297,7 +297,8 @@ def reality_check(R: pd.DataFrame, bench: pd.Series | None = None, n: int = 500,
             i += L
         boot = math.sqrt(T) * (d[idx].mean(axis=0) - dbar).max()
         cnt += boot >= stat
-    return float(cnt / n)
+    # Finite Monte Carlo draws cannot prove a zero p-value.
+    return float((cnt + 1) / (n + 1))
 
 
 def regime_breakdown(r: pd.Series, bench: pd.Series | None, macro: dict | None = None) -> dict:
