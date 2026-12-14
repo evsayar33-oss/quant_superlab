@@ -48,7 +48,8 @@ def sortino(r: pd.Series, rf: pd.Series | None = None) -> float:
 
 def drawdown(r: pd.Series) -> pd.Series:
     eq = (1 + r.fillna(0)).cumprod()
-    return eq / eq.cummax() - 1
+    # Include the starting unit of capital; an initial loss is a drawdown.
+    return eq / eq.cummax().clip(lower=1.0) - 1
 
 
 def max_drawdown(r: pd.Series) -> float:

@@ -78,3 +78,12 @@ class OfficialSignificanceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InitialCapitalRiskTests(unittest.TestCase):
+    def test_initial_loss_and_recovery(self):
+        r = pd.Series([-.1, -.1, .3])
+        self.assertAlmostEqual(metrics.max_drawdown(r), -.19)
+        self.assertEqual(metrics.dd_duration_max(r), 2)
+        self.assertAlmostEqual(metrics.drawdown(r).iloc[0], -.1)
+        self.assertAlmostEqual(metrics.drawdown(r).iloc[-1], 0.)
