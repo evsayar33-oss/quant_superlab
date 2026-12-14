@@ -1,0 +1,151 @@
+"""Federated, non-promoting native evidence receipt memory.
+
+Only public source metadata is copied. A receipt is not a trial, and a
+source revision is not a fresh independent market observation. The source
+repositories retain their full native ledgers and decision authority.
+"""
+from __future__ import annotations
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+from .audit import get_text, load_catalog
+
+SCHEMA="QS.fleet_receipt_memory.v1"
+OWNER="evsayar33-oss"
+HEX=re.compile(r"^[0-9a-f]{40}(?:[0-9a-f]{24})?$")
+KEY=re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
+STATUS=re.compile(r"^[A-Z0-9_]{1,100}$")
+
+
+def canonical(value):
+    return json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(",",":"),allow_nan=False)
+
+
+def digest(value):
+    return hashlib.sha256(canonical(value).encode()).hexdigest()
+
+
+def stamp(value):
+    dt=datetime.fromisoformat(value.replace("Z","+00:00"))
+    if dt.tzinfo is None:raise ValueError("naive clock")
+    return dt.astimezone(timezone.utc)
+
+
+def source(project,fetch=get_text,token=None):
+    name=project["name"];repo=OWNER+"/"+name
+    # Static private deny-list plus live visibility check; raw fetch is
+    # deliberately unauthenticated, including for previously public repos.
+    if project.get("source_visibility")!="public":
+        return {"repo":repo,"status":"PRIVATE_SOURCE_NOT_EXPORTED"}
+    try:
+        meta=json.loads(fetch(f"https://api.github.com/repos/{repo}",token))
+        if meta.get("private") is not False or meta.get("visibility")!="public" or meta.get("archived") is True:
+            return {"repo":repo,"status":"NONPUBLIC_OR_ARCHIVED_NOT_EXPORTED"}
+        ref=json.loads(fetch(f"https://api.github.com/repos/{repo}/git/ref/heads/ops-health",token))
+        pin=ref["object"]["sha"]
+        if not re.fullmatch(r"[a-f0-9]{40}",pin):raise ValueError("bad health ref")
+        raw=fetch(f"https://raw.githubusercontent.com/{repo}/{pin}/repository-health.json",None)
+        doc=json.loads(raw)
+        row=doc["native_evidence_health"]
+        scope=row["receipt_scope"];native_pin=row["receipt_pin"];identity=row["receipt_identity"]
+        if (not isinstance(scope,list) or len(scope)!=3 or scope[0]!=repo
+                or any(not isinstance(x,str) or not x or len(x)>300 for x in scope)
+                or not isinstance(native_pin,str) or not HEX.fullmatch(native_pin)
+                or identity!=hashlib.sha256(json.dumps([*scope,native_pin],separators=(",",":")).encode()).hexdigest()
+                or row.get("trade_authorized") is not False):
+            raise ValueError("native receipt identity mismatch")
+        native_clock=stamp(row["observed_at"]);health_clock=stamp(doc["observed_at"])
+        if native_clock>health_clock:raise ValueError("future source receipt")
+        status=row["status"]
+        if not isinstance(status,str) or not STATUS.fullmatch(status):raise ValueError("bad source status")
+        counts={k:v for k,v in row.get("source_counts",{}).items()
+                if isinstance(k,str) and KEY.fullmatch(k) and type(v) is int and v>=0}
+        return {"repo":repo,"status":"SOURCE_RECEIPT_OBSERVED","receipt_identity":identity,
+                "source_scope":scope,"source_pin":native_pin,"source_observed_at":native_clock.isoformat(),
+                "health_commit":pin,"health_sha256":hashlib.sha256(raw.encode()).hexdigest(),
+                "native_status":status,"source_counts":counts}
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,RuntimeError) as exc:
+        return {"repo":repo,"status":"SOURCE_UNAVAILABLE_OR_INVALID","error_type":type(exc).__name__}
+
+
+def read_history(root):
+    """Stream ordered monthly shards; no growing in-memory history."""
+    last="GENESIS";clocks={};count=0
+    for p in sorted(Path(root).glob("journal-*.jsonl")):
+        with p.open(encoding="utf-8") as f:
+            for line in f:
+                if len(line)>8192:raise ValueError("oversized fleet record")
+                row=json.loads(line);proof={k:v for k,v in row.items() if k!="sha256"}
+                if row.get("schema")!=SCHEMA or row.get("prev_sha256")!=last or row.get("sha256")!=digest(proof):
+                    raise ValueError("fleet receipt chain changed")
+                repo=row["repo"];clock=stamp(row["source_observed_at"]);identity=row["receipt_identity"]
+                prior=clocks.get(repo)
+                if prior and clock<prior[0]:raise ValueError("fleet receipt clock rewind")
+                if prior and clock==prior[0]:
+                    if identity in prior[1]:raise ValueError("fleet receipt repeated")
+                    prior[1].add(identity)
+                else:clocks[repo]=(clock,{identity})
+                last=row["sha256"];count+=1
+    return last,clocks,count
+
+
+def collect(root,projects=None,fetch=get_text,token=None,now=None,write=False):
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    projects=[p for p in (projects if projects is not None else load_catalog()["projects"])
+              if p.get("lifecycle","active")=="active"]
+    if len({p["name"] for p in projects})!=len(projects):raise ValueError("duplicate projects")
+    root=Path(root)
+    last,clocks,count=read_history(root)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        rows=list(pool.map(lambda p:source(p,fetch,token),projects))
+    new=[];report=[]
+    for row in sorted(rows,key=lambda x:x["repo"]):
+        result={"repo":row["repo"],"status":row["status"]}
+        if row["status"]=="SOURCE_RECEIPT_OBSERVED":
+            clock=stamp(row["source_observed_at"]);identity=row["receipt_identity"]
+            prior=clocks.get(row["repo"])
+            if clock>now:result["status"]="FUTURE_SOURCE_CLOCK"
+            elif prior and clock<prior[0]:result["status"]="OLDER_RECEIPT_NOT_APPENDED"
+            elif prior and clock==prior[0] and identity in prior[1]:result["status"]="UNCHANGED_RECEIPT_NOT_APPENDED"
+            else:
+                revision=bool(prior and clock==prior[0])
+                entry={**row,"schema":SCHEMA,"collected_at":now.isoformat(),
+                       "same_observation_revision":revision,"independent_trial_proven":False,
+                       "trade_authorized":False,"prev_sha256":last}
+                entry["sha256"]=digest(entry);last=entry["sha256"];new.append(entry)
+                result["status"]="SOURCE_REVISION" if revision else "NEW_SOURCE_RECEIPT"
+        report.append(result)
+    if write and new:
+        root.mkdir(parents=True,exist_ok=True)
+        path=root/("journal-"+now.strftime("%Y-%m")+".jsonl")
+        # A serialized GitHub workflow is the sole writer; append only.
+        with path.open("a",encoding="utf-8") as f:
+            for entry in new:f.write(canonical(entry)+"\n")
+            f.flush();os.fsync(f.fileno())
+        verified,_,total=read_history(root)
+        if verified!=last or total!=count+len(new):raise ValueError("fleet append readback mismatch")
+    result={"schema":SCHEMA,"asof":now.isoformat(),"active_catalog_repositories":len(projects),
+            "new_receipts":len(new),"durable_records":count+len(new) if write else count,
+            "repos":report,"private_data_exported":False,"full_trial_ledger_verified":False,
+            "independent_preregistration_proven":False,"trade_authorized":False}
+    return result
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--root",type=Path,required=True)
+    parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--write",action="store_true")
+    args=parser.parse_args()
+    result=collect(args.root,token=os.getenv("GH_TOKEN"),write=args.write)
+    args.out.parent.mkdir(parents=True,exist_ok=True)
+    args.out.write_text(json.dumps(result,indent=2,ensure_ascii=False)+"\n")
+    print("FLEET_RECEIPT_MEMORY",json.dumps(result,sort_keys=True))
+
+
+if __name__=="__main__":main()
