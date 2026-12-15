@@ -1,6 +1,6 @@
 {
- "updated_at": "2026-12-14T06:29:01+00:00",
- "data_end": "2026-12-14 00:00:00",
+ "updated_at": "2026-12-15T05:07:43+00:00",
+ "data_end": "2026-12-15 00:00:00",
  "universe": "crypto_alts",
  "timeframe": "4h",
  "usable": false,
@@ -13,25 +13,8 @@
   "halflife_days": 30,
   "top_k": 5
  },
- "cash": 0.0,
+ "cash": 0.2001,
  "picks": [
-  {
-   "id": "A0101",
-   "coin": "ARB/USDT",
-   "rule": "price_ma",
-   "params": {
-    "kind": "kama",
-    "n": 200
-   },
-   "exit_id": 23,
-   "filter": "trend_sma200",
-   "confirm": null,
-   "side": "both",
-   "timeframe": "4h",
-   "weight": 0.2,
-   "position": "flat",
-   "regime": "range"
-  },
   {
    "id": "A0144",
    "coin": "SAND/USDT",
@@ -50,29 +33,61 @@
    "regime": "range"
   },
   {
-   "id": "A0147",
+   "id": "A0164",
    "coin": "BTC/USDT",
-   "rule": "bollinger_breakout",
+   "rule": "roc_breakout",
    "params": {
-    "n": 50,
-    "k": 2.0
+    "n": 252,
+    "th": 10
    },
    "exit_id": 28,
    "filter": "none",
    "confirm": {
-    "rule": "chop_switch",
+    "rule": "smc_choch",
     "params": {
-     "n": 14,
-     "lo": 38.2,
-     "hi": 61.8
+     "k": 5
     },
-    "within": 0
+    "within": 5
    },
    "side": "both",
    "timeframe": "4h",
    "weight": 0.2,
    "position": "flat",
-   "regime": "volatile"
+   "regime": "range"
+  },
+  {
+   "id": "A0101",
+   "coin": "ARB/USDT",
+   "rule": "price_ma",
+   "params": {
+    "kind": "kama",
+    "n": 200
+   },
+   "exit_id": 23,
+   "filter": "trend_sma200",
+   "confirm": null,
+   "side": "both",
+   "timeframe": "4h",
+   "weight": 0.1333,
+   "position": "flat",
+   "regime": "range"
+  },
+  {
+   "id": "A0106",
+   "coin": "ARB/USDT",
+   "rule": "bollinger_breakout",
+   "params": {
+    "n": 50,
+    "k": 2.5
+   },
+   "exit_id": 18,
+   "filter": "low_vol",
+   "confirm": null,
+   "side": "both",
+   "timeframe": "4h",
+   "weight": 0.1333,
+   "position": "flat",
+   "regime": "range"
   },
   {
    "id": "A0148",
@@ -86,42 +101,25 @@
    "confirm": null,
    "side": "both",
    "timeframe": "4h",
-   "weight": 0.2,
+   "weight": 0.1333,
    "position": "flat",
    "regime": "range"
-  },
-  {
-   "id": "A0157",
-   "coin": "BTC/USDT",
-   "rule": "high_52w_break",
-   "params": {
-    "n": 252,
-    "exit_ma": 50
-   },
-   "exit_id": 20,
-   "filter": "adx20",
-   "confirm": null,
-   "side": "both",
-   "timeframe": "4h",
-   "weight": 0.2,
-   "position": "flat",
-   "regime": "volatile"
   }
  ],
  "forward": {
   "since": "2026-10-16",
-  "days": 58,
+  "days": 59,
   "ret": -0.0089,
-  "sharpe": -0.194,
-  "ew_ret": -0.0186,
-  "ew_sharpe": -0.991,
+  "sharpe": -0.192,
+  "ew_ret": -0.0188,
+  "ew_sharpe": -0.995,
   "max_dd": -0.1223
  },
  "regimes": {
   "BTC/USDT": {
-   "now": "volatile",
-   "now_tr": "Volatil",
-   "since": "2026-12-03 12:00:00",
+   "now": "range",
+   "now_tr": "Yatay",
+   "since": "2026-12-14 20:00:00",
    "share": {
     "range": 0.644,
     "trend_up": 0.106,
@@ -170,7 +168,7 @@
     "range": 0.718,
     "trend_up": 0.05,
     "trend_down": 0.061,
-    "volatile": 0.171
+    "volatile": 0.17
    }
   },
   "ADA/USDT": {
@@ -211,7 +209,7 @@
    "now_tr": "Yatay",
    "since": "2026-12-11 00:00:00",
    "share": {
-    "range": 0.706,
+    "range": 0.707,
     "trend_up": 0.065,
     "trend_down": 0.055,
     "volatile": 0.173
@@ -233,7 +231,7 @@
    "now_tr": "Volatil",
    "since": "2026-12-11 20:00:00",
    "share": {
-    "range": 0.705,
+    "range": 0.704,
     "trend_up": 0.058,
     "trend_down": 0.062,
     "volatile": 0.176
@@ -251,14 +249,14 @@
    }
   },
   "TRX/USDT": {
-   "now": "range",
-   "now_tr": "Yatay",
-   "since": "2026-12-10 08:00:00",
+   "now": "trend_up",
+   "now_tr": "Trend ↑",
+   "since": "2026-12-14 20:00:00",
    "share": {
-    "range": 0.722,
+    "range": 0.721,
     "trend_up": 0.076,
     "trend_down": 0.056,
-    "volatile": 0.147
+    "volatile": 0.146
    }
   },
   "ATOM/USDT": {
@@ -275,7 +273,7 @@
   "NEAR/USDT": {
    "now": "trend_down",
    "now_tr": "Trend ↓",
-   "since": "2026-12-13 04:00:00",
+   "since": "2026-12-14 20:00:00",
    "share": {
     "range": 0.687,
     "trend_up": 0.061,
@@ -310,7 +308,7 @@
    "now_tr": "Yatay",
    "since": "2026-12-11 12:00:00",
    "share": {
-    "range": 0.686,
+    "range": 0.687,
     "trend_up": 0.06,
     "trend_down": 0.075,
     "volatile": 0.179
@@ -356,7 +354,7 @@
    "share": {
     "range": 0.688,
     "trend_up": 0.06,
-    "trend_down": 0.095,
+    "trend_down": 0.094,
     "volatile": 0.158
    }
   },
@@ -366,7 +364,7 @@
    "since": "2026-12-10 04:00:00",
    "share": {
     "range": 0.714,
-    "trend_up": 0.043,
+    "trend_up": 0.042,
     "trend_down": 0.072,
     "volatile": 0.172
    }
@@ -420,7 +418,7 @@
    "now_tr": "Yatay",
    "since": "2026-12-10 04:00:00",
    "share": {
-    "range": 0.723,
+    "range": 0.724,
     "trend_up": 0.051,
     "trend_down": 0.078,
     "volatile": 0.148
@@ -434,7 +432,7 @@
     "range": 0.711,
     "trend_up": 0.064,
     "trend_down": 0.054,
-    "volatile": 0.172
+    "volatile": 0.171
    }
   },
   "OP/USDT": {
@@ -475,7 +473,7 @@
    "now_tr": "Yatay",
    "since": "2026-12-10 04:00:00",
    "share": {
-    "range": 0.699,
+    "range": 0.7,
     "trend_up": 0.049,
     "trend_down": 0.072,
     "volatile": 0.18
@@ -487,7 +485,7 @@
    "since": "2026-12-10 04:00:00",
    "share": {
     "range": 0.739,
-    "trend_up": 0.035,
+    "trend_up": 0.034,
     "trend_down": 0.075,
     "volatile": 0.151
    }
