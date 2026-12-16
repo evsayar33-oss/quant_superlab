@@ -630,6 +630,25 @@ def test_mlbook_features_causal_and_fill_lag():
     r = ML.book(p1, pos, 0.0, 0.0, 252)
     assert (r.iloc[:301] == 0).all() and r.iloc[301] != 0
 
+def test_live_notice_distinguishes_negative_insufficient_and_stale():
+    from datetime import datetime, timezone
+    from lab.live_notice import format_notice
+    now = datetime(2026, 12, 16, 10, tzinfo=timezone.utc)
+    row = {"checked_at": now.isoformat(), "live_bars": 357,
+           "live_return": -.107, "live_sharpe": -2.522, "degraded": False}
+    notice = format_notice({"H052": row,
+        "H005": {**row, "live_bars": 2, "live_sharpe": None},
+        "OLD": {**row, "checked_at": "2026-12-15T10:00:00+00:00"},
+        "DECAY": {**row, "degraded": True},
+        "GOOD": {**row, "live_return": .1, "live_sharpe": 1.0}}, now)
+    assert "negative performance; decay gate not triggered" in notice
+    assert "insufficient observations" in notice
+    assert "OLD — not verified this run" in notice
+    assert "decay gate triggered" in notice
+    assert "🟢" not in notice and "PAPER" in notice
+    assert row["degraded"] is False
+
+
 if __name__ == "__main__":
     for k, fn in list(globals().items()):
         if k.startswith("test_"):
