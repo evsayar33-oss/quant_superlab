@@ -606,11 +606,12 @@ def main() -> None:
         return
     if a.live:
         from lab import live
+        from lab.live_notice import format_notice
+        from datetime import datetime, timezone
+        started = datetime.now(timezone.utc).replace(microsecond=0)
         st = live.run([h for h in hyps if h.get("status") == "active"])
         if a.telegram and st:
-            telegram("📡 quant_lab live tracking\n" + "\n".join(
-                f"{'🔻' if v['degraded'] else '🟢'} {k} live {v['live_return']:+.1%} SR {v['live_sharpe']} — {v['why']}"
-                for k, v in st.items()))
+            telegram(format_notice(st, started))
         return
     if a.list:
         print(f"Weight strategies ({len(REGISTRY)}):")
