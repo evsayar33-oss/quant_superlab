@@ -251,6 +251,14 @@ class TestFederalIndependent(unittest.TestCase):
         self.assertEqual(failed["forward"], old["forward"])
         self.assertEqual(report["h083"]["last_verified_forward_report"]["forward_months_closed"], 2)
         self.assertEqual(h.evaluate(SHA, data, {}, {}, failed, NOW)[2], [])
+        failure["failure_reason"] = "STALE_CANDIDATE_SNAPSHOT"
+        self.assertEqual(h.evaluate(SHA, data, {}, {}, failed, NOW)[0]["h083"]["forward_results_status"],
+                         "SOURCE_FAILED_NO_NEW_FORWARD_RESULT")
+        for invalid in ("SUCCESS", None, ["STALE_CANDIDATE_SNAPSHOT"]):
+            failure["failure_reason"] = invalid
+            with self.assertRaisesRegex(ValueError, "UNSAFE_FORWARD_FAILURE"):
+                h.evaluate(SHA, data, {}, {}, failed, NOW)
+        failure["failure_reason"] = "STALE_CANDIDATE_SNAPSHOT"
         data["h083_last_attempt.json"].update({
             "state": "SKIPPED", "reason": "WRONG_DST_CRON_SLOT",
             "attempt_id": "safe-skip", "session": "2026-11-19",
