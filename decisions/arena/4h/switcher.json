@@ -1,6 +1,6 @@
 {
- "updated_at": "2026-12-16T03:48:31+00:00",
- "data_end": "2026-12-15 20:00:00",
+ "updated_at": "2026-12-16T15:24:25+00:00",
+ "data_end": "2026-12-16 08:00:00",
  "universe": "crypto_alts",
  "timeframe": "4h",
  "usable": false,
@@ -13,8 +13,25 @@
   "halflife_days": 30,
   "top_k": 5
  },
- "cash": 0.2001,
+ "cash": 0.0,
  "picks": [
+  {
+   "id": "A0101",
+   "coin": "ARB/USDT",
+   "rule": "price_ma",
+   "params": {
+    "kind": "kama",
+    "n": 200
+   },
+   "exit_id": 23,
+   "filter": "trend_sma200",
+   "confirm": null,
+   "side": "both",
+   "timeframe": "4h",
+   "weight": 0.2,
+   "position": "flat",
+   "regime": "range"
+  },
   {
    "id": "A0144",
    "coin": "SAND/USDT",
@@ -33,61 +50,29 @@
    "regime": "range"
   },
   {
-   "id": "A0164",
+   "id": "A0147",
    "coin": "BTC/USDT",
-   "rule": "roc_breakout",
+   "rule": "bollinger_breakout",
    "params": {
-    "n": 252,
-    "th": 10
+    "n": 50,
+    "k": 2.0
    },
    "exit_id": 28,
    "filter": "none",
    "confirm": {
-    "rule": "smc_choch",
+    "rule": "chop_switch",
     "params": {
-     "k": 5
+     "n": 14,
+     "lo": 38.2,
+     "hi": 61.8
     },
-    "within": 5
+    "within": 0
    },
    "side": "both",
    "timeframe": "4h",
    "weight": 0.2,
    "position": "flat",
    "regime": "volatile"
-  },
-  {
-   "id": "A0101",
-   "coin": "ARB/USDT",
-   "rule": "price_ma",
-   "params": {
-    "kind": "kama",
-    "n": 200
-   },
-   "exit_id": 23,
-   "filter": "trend_sma200",
-   "confirm": null,
-   "side": "both",
-   "timeframe": "4h",
-   "weight": 0.1333,
-   "position": "flat",
-   "regime": "range"
-  },
-  {
-   "id": "A0106",
-   "coin": "ARB/USDT",
-   "rule": "bollinger_breakout",
-   "params": {
-    "n": 50,
-    "k": 2.5
-   },
-   "exit_id": 18,
-   "filter": "low_vol",
-   "confirm": null,
-   "side": "both",
-   "timeframe": "4h",
-   "weight": 0.1333,
-   "position": "flat",
-   "regime": "range"
   },
   {
    "id": "A0148",
@@ -101,18 +86,35 @@
    "confirm": null,
    "side": "both",
    "timeframe": "4h",
-   "weight": 0.1333,
+   "weight": 0.2,
    "position": "flat",
    "regime": "range"
+  },
+  {
+   "id": "A0157",
+   "coin": "BTC/USDT",
+   "rule": "high_52w_break",
+   "params": {
+    "n": 252,
+    "exit_ma": 50
+   },
+   "exit_id": 20,
+   "filter": "adx20",
+   "confirm": null,
+   "side": "both",
+   "timeframe": "4h",
+   "weight": 0.2,
+   "position": "flat",
+   "regime": "volatile"
   }
  ],
  "forward": {
   "since": "2026-10-16",
   "days": 60,
   "ret": -0.0089,
-  "sharpe": -0.191,
-  "ew_ret": -0.0199,
-  "ew_sharpe": -1.042,
+  "sharpe": -0.19,
+  "ew_ret": -0.0207,
+  "ew_sharpe": -1.08,
   "max_dd": -0.1223
  },
  "regimes": {
@@ -220,7 +222,7 @@
    "now_tr": "Yatay",
    "since": "2026-12-10 04:00:00",
    "share": {
-    "range": 0.69,
+    "range": 0.691,
     "trend_up": 0.052,
     "trend_down": 0.092,
     "volatile": 0.166
@@ -271,9 +273,9 @@
    }
   },
   "NEAR/USDT": {
-   "now": "trend_down",
-   "now_tr": "Trend ↓",
-   "since": "2026-12-14 20:00:00",
+   "now": "range",
+   "now_tr": "Yatay",
+   "since": "2026-12-16 04:00:00",
    "share": {
     "range": 0.687,
     "trend_up": 0.061,
@@ -322,7 +324,7 @@
     "range": 0.7,
     "trend_up": 0.05,
     "trend_down": 0.072,
-    "volatile": 0.178
+    "volatile": 0.179
    }
   },
   "XLM/USDT": {
@@ -414,9 +416,9 @@
    }
   },
   "IMX/USDT": {
-   "now": "range",
-   "now_tr": "Yatay",
-   "since": "2026-12-10 04:00:00",
+   "now": "volatile",
+   "now_tr": "Volatil",
+   "since": "2026-12-16 08:00:00",
    "share": {
     "range": 0.724,
     "trend_up": 0.051,
@@ -454,7 +456,7 @@
     "range": 0.637,
     "trend_up": 0.047,
     "trend_down": 0.099,
-    "volatile": 0.218
+    "volatile": 0.217
    }
   },
   "APT/USDT": {
@@ -469,11 +471,11 @@
    }
   },
   "SUI/USDT": {
-   "now": "trend_down",
-   "now_tr": "Trend ↓",
-   "since": "2026-12-15 12:00:00",
+   "now": "range",
+   "now_tr": "Yatay",
+   "since": "2026-12-16 00:00:00",
    "share": {
-    "range": 0.699,
+    "range": 0.7,
     "trend_up": 0.049,
     "trend_down": 0.072,
     "volatile": 0.18
@@ -491,9 +493,9 @@
    }
   },
   "MINA/USDT": {
-   "now": "trend_down",
-   "now_tr": "Trend ↓",
-   "since": "2026-12-15 20:00:00",
+   "now": "range",
+   "now_tr": "Yatay",
+   "since": "2026-12-16 08:00:00",
    "share": {
     "range": 0.73,
     "trend_up": 0.034,
