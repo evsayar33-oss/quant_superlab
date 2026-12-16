@@ -171,8 +171,12 @@ def validate(sha, data, now):
                 or not forward["error_type"].strip()
                 or not isinstance(forward.get("error"), str)
                 or not forward["error"].strip()
+                or ("failure_reason" in forward and forward["failure_reason"] not in (
+                    "UNVERIFIED_SECONDARY_FILL_SOURCE", "STALE_CANDIDATE_SNAPSHOT",
+                    "MISSING_COMPLETED_BENCHMARK", "EVENT_FEED_MISSING",
+                    "UNCLASSIFIED_FORWARD_FAILURE"))
                 or set(forward) - {"ok", "broker_ordering", "information_only",
-                                   "last_attempt_utc", "error_type", "error"}):
+                                   "last_attempt_utc", "error_type", "error", "failure_reason"}):
             raise ValueError("H122_UNSAFE_FORWARD_FAILURE_STATUS")
         failure_at = b.utc(forward["last_attempt_utc"])
         if (failure_at > now
