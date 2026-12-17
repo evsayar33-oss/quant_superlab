@@ -1,0 +1,30 @@
+name: Eaverse full equity archive cold verification (read only)
+on:
+  push:
+    branches: ['fix/eaverse-equity-archive-full-proof-20261217']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest research.portfolio_qualification.test_eaverse_equity_full_cold -v
+      - name: Cold verify all pinned archives and exact compacted equity keys
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COLD_PROOF_OUT: ${{ runner.temp }}/equity-cold-proof.json
+        run: python -m research.portfolio_qualification.eaverse_equity_full_cold
+      - uses: actions/upload-artifact@v4
+        with:
+          name: equity-full-cold-proof-g137
+          path: ${{ runner.temp }}/equity-cold-proof.json
+          retention-days: 7
+          if-no-files-found: error
