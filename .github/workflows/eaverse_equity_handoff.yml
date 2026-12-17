@@ -1,0 +1,68 @@
+name: Eaverse equity handoff archive proof
+on:
+  push:
+    branches: ['fix/eaverse-equity-handoff-20261217', main]
+    paths: ['research/portfolio_qualification/eaverse_equity_handoff*','research/portfolio_qualification/test_eaverse_equity_handoff.py','.github/workflows/eaverse_equity_handoff.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python tests/test_core.py
+      - run: python -m unittest research.portfolio_qualification.test_eaverse_equity_handoff -v
+      - name: Restore and index actual source generation
+        env:
+          HANDOFF_DIR: ${{ runner.temp }}/equity-handoff
+        run: python -m research.portfolio_qualification.eaverse_equity_handoff
+      - name: Preserve proof as short-lived artifact (not durable handoff)
+        uses: actions/upload-artifact@v4
+        with:
+          name: eaverse-equity-handoff-proof-g137
+          path: |
+            ${{ runner.temp }}/equity-handoff/manifest.json
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Rebuild exact archive
+        env:
+          HANDOFF_DIR: ${{ runner.temp }}/equity-handoff
+        run: python -m research.portfolio_qualification.eaverse_equity_handoff
+      - name: Publish new immutable handoff release, never overwrite
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROOT: ${{ runner.temp }}/equity-handoff
+        run: |
+          set -euo pipefail
+          tag=eaverse-equity-handoff-g137
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Existing archive tag; no overwrite"; exit 1
+          fi
+          gh release create "$tag" "$ROOT/source.sqlite.zst" "$ROOT/equity-rows.jsonl.gz" "$ROOT/manifest.json" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "Eaverse equity research handoff g137" --notes "Research archive only; original source checkpoint retained; no ACCEPT or PAPER/LIVE approval."
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/remote-handoff"
+          for name in source.sqlite.zst equity-rows.jsonl.gz manifest.json; do
+            cmp "$ROOT/$name" "$RUNNER_TEMP/remote-handoff/$name"
+          done
+          echo "EQUITY_HANDOFF_REMOTE_READBACK_VERIFIED"
