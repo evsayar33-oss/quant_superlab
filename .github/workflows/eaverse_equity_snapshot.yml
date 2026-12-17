@@ -1,0 +1,67 @@
+name: Eaverse successor equity snapshot g139
+on:
+  push:
+    branches: ['fix/eaverse-equity-snapshot-g139-20261217', main]
+    paths: ['research/portfolio_qualification/eaverse_equity_snapshot*','research/portfolio_qualification/test_eaverse_equity_snapshot.py','.github/workflows/eaverse_equity_snapshot.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest research.portfolio_qualification.test_eaverse_equity_snapshot -v
+      - name: Restore and cold-verify exact successor snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HANDOFF_DIR: ${{ runner.temp }}/equity-successor
+        run: python -m research.portfolio_qualification.eaverse_equity_snapshot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: equity-successor-proof-g139
+          path: ${{ runner.temp }}/equity-successor/manifest.json
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Build exact successor archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HANDOFF_DIR: ${{ runner.temp }}/equity-successor
+        run: python -m research.portfolio_qualification.eaverse_equity_snapshot
+      - name: Publish once and verify remote bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROOT: ${{ runner.temp }}/equity-successor
+        run: |
+          set -euo pipefail
+          tag=eaverse-equity-handoff-g139
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Existing archive tag; no overwrite"; exit 1
+          fi
+          gh release create "$tag" "$ROOT/source.sqlite.zst" "$ROOT/manifest.json" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest=false --title "Eaverse equity successor snapshot g139" --notes "Exact research archive; no duplicate row index; source dependencies retained; not final cutover."
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/remote-handoff"
+          for name in source.sqlite.zst manifest.json; do
+            cmp "$ROOT/$name" "$RUNNER_TEMP/remote-handoff/$name"
+          done
+          echo "EQUITY_SUCCESSOR_REMOTE_READBACK_VERIFIED"
