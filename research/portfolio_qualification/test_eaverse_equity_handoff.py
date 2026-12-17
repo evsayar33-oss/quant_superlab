@@ -1,6 +1,6 @@
 import gzip,json,sqlite3,tempfile,unittest
 from pathlib import Path
-from . import eaverse_equity_handoff as H
+from research.portfolio_qualification import eaverse_equity_handoff as H
 class EquityHandoffTests(unittest.TestCase):
     def test_exact_equity_export_and_no_gate(self):
         with tempfile.TemporaryDirectory() as d:
