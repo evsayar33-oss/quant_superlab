@@ -1,0 +1,23 @@
+name: Eaverse equity archive dependency and reopen proof
+on:
+  push:
+    branches: ['fix/eaverse-equity-archive-reopen-20261217']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest research.portfolio_qualification.test_eaverse_equity_archive_reopen -v
+      - name: Verify durable archive pins and cold reopen sample
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m research.portfolio_qualification.eaverse_equity_archive_reopen
