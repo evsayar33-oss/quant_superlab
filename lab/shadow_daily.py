@@ -8,6 +8,7 @@ import os
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import yaml
@@ -196,14 +197,26 @@ def read_exact(manifest, session, prior_session, month_end, previous):
                 signal_evidence=targets_evidence)
 
 
+def publication_session(now, cal):
+    """The observation must belong to today's exchange-local session."""
+    local = now.astimezone(ZoneInfo("America/New_York"))
+    session = pd.Timestamp(local.date())
+    if not cal.is_session(session):
+        return None
+    if now < cal.session_close(session).to_pydatetime() + timedelta(hours=1):
+        return None
+    return session
+
+
 def main():
     import exchange_calendars as ec
 
     now = datetime.now(timezone.utc)
     cal = ec.get_calendar("XNYS")
-    today = pd.Timestamp(now.date())
-    if not cal.is_session(today) or now < cal.session_close(today).to_pydatetime() + timedelta(hours=1):
-        print("Outside same-session publication window")
+    today = publication_session(now, cal)
+    if today is None:
+        local = now.astimezone(ZoneInfo("America/New_York"))
+        print(f"Outside same-session publication window: ny_date={local.date()} observed_utc={now.isoformat()}")
         return
     session, prior = str(today.date()), str(cal.previous_session(today).date())
     month_end = cal.next_session(today).month != today.month
