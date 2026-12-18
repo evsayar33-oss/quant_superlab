@@ -245,13 +245,22 @@ class TestFederalIndependent(unittest.TestCase):
         data["h083_forward_status.json"] = failure
         report, failed, ev = h.evaluate(SHA, data, {}, {}, old, NOW)
         self.assertEqual([x["kind"] for x in ev], ["H083_RUN_FAILED"])
+        self.assertIn("RuntimeError (deneme UTC: 2026-11-19T16:00:00+00:00)", ev[0]["message"])
         self.assertIsNone(report["h083"]["published_forward_report"])
         self.assertEqual(report["h083"]["forward_results_status"],
                          "SOURCE_FAILED_NO_NEW_FORWARD_RESULT")
         self.assertEqual(failed["forward"], old["forward"])
         self.assertEqual(report["h083"]["last_verified_forward_report"]["forward_months_closed"], 2)
         self.assertEqual(h.evaluate(SHA, data, {}, {}, failed, NOW)[2], [])
-        failure["failure_reason"] = "STALE_CANDIDATE_SNAPSHOT"
+        failure["failure_reason"] = "UNVERIFIED_SECONDARY_FILL_SOURCE"
+        _, _, classified = h.evaluate(SHA, data, {}, {}, old, NOW)
+        self.assertIn("UNVERIFIED_SECONDARY_FILL_SOURCE (deneme UTC: 2026-11-19T16:00:00+00:00)",
+                      classified[0]["message"])
+        self.assertNotIn("RuntimeError", classified[0]["message"])
+        failure["error_type"] = "OtherError"
+        with self.assertRaisesRegex(ValueError, "INCONSISTENT_FORWARD_FAILURE"):
+            h.evaluate(SHA, data, {}, {}, old, NOW)
+        failure["error_type"] = "RuntimeError"
         self.assertEqual(h.evaluate(SHA, data, {}, {}, failed, NOW)[0]["h083"]["forward_results_status"],
                          "SOURCE_FAILED_NO_NEW_FORWARD_RESULT")
         for invalid in ("SUCCESS", None, ["STALE_CANDIDATE_SNAPSHOT"]):
