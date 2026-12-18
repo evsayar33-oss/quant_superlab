@@ -1,4 +1,5 @@
 from copy import deepcopy
+from datetime import datetime
 import pandas as pd
 import pytest
 from lab import shadow_daily as sd
@@ -84,3 +85,31 @@ def test_exact_nyse_calendar_includes_prior_and_real_month_end():
     assert len(long) == 253
     assert cal.next_session(pd.Timestamp("2026-12-30")).month == 12
     assert cal.next_session(pd.Timestamp("2026-12-31")).month == 1
+
+
+@pytest.mark.parametrize(("observed", "expected"), [
+    ("2026-12-17T02:27:14+00:00", "2026-12-16"),
+    ("2026-12-18T01:29:56+00:00", "2026-12-17"),
+    ("2026-12-16T09:52:00+00:00", None),
+    ("2026-12-17T05:01:00+00:00", None),
+    ("2026-12-24T18:59:59+00:00", None),
+    ("2026-12-24T19:00:00+00:00", "2026-12-24"),
+    ("2026-12-25T22:20:00+00:00", None),
+])
+def test_publication_window_uses_current_new_york_session(observed, expected):
+    closes = {
+        "2026-12-16": "2026-12-16T21:00:00Z",
+        "2026-12-17": "2026-12-17T21:00:00Z",
+        "2026-12-18": "2026-12-18T21:00:00Z",
+        "2026-12-24": "2026-12-24T18:00:00Z",
+    }
+
+    class Calendar:
+        def is_session(self, session):
+            return str(session.date()) in closes
+
+        def session_close(self, session):
+            return pd.Timestamp(closes[str(session.date())])
+
+    session = sd.publication_session(datetime.fromisoformat(observed), Calendar())
+    assert (str(session.date()) if session is not None else None) == expected
