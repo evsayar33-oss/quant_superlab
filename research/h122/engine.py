@@ -308,8 +308,11 @@ def evaluate(sha, data, hashes, workflows, previous, now):
             # the last recorded attempt is still not a valid new result.
             raise ValueError("H122_H083_ATTEMPT_ROLLED_BACK")
         if new_attempt and attempt["state"] == "FAILED":
+            reason = ((forward_failure or {}).get("failure_reason")
+                      or attempt.get("reason", "UNKNOWN"))
+            attempted = b.utc(attempt["attempted_at_utc"]).isoformat()
             events.append(notice("H083_RUN_FAILED", last_attempt["attempt_id"],
-                f"Federal Radar H083 kaynak calismasi FAILED: {attempt.get('reason', 'UNKNOWN')}. "
+                f"Federal Radar H083 kaynak calismasi FAILED: {reason} (deneme UTC: {attempted}). "
                 "Basarili islem ayina sayilmaz; geriye veri doldurulmaz.", now))
         if skip_streak >= 3 and previous.get("h083_skipped_session_streak", 0) < 3:
             events.append(notice("H083_REPEATED_SKIPPED_SESSIONS", last_attempt.get("session"),
