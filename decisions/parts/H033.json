@@ -2,14 +2,33 @@
   "verdict": "WATCH",
   "previous_verdict": "WATCH",
   "reasons": [
-    "DSR 0.712 < 0.9 (luck not excluded after 6 trials)",
-    "OOS Sharpe (excess of T-bill) 0.003 < 0.5",
-    "bootstrap P(SR>0) 0.842 < 0.85",
+    "selection significance lacks observed complete returns",
+    "DSR 0.0 < 0.9 (luck not excluded after 6 trials)",
+    "OOS Sharpe (excess of T-bill) 0.06249220111584715 < 0.5",
     "only 46% of OOS years positive",
     "with 2x costs it does not beat the equal-weight benchmark",
     "PBO missing or > 0.5 for multiple trials",
-    "Reality Check p missing or > 0.1"
+    "Reality Check p missing or > 0.1",
+    "INSUFFICIENT_OBSERVED_SELECTION_EVIDENCE"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "WATCH",
+    "reasons": [
+      "selection significance lacks observed complete returns",
+      "DSR 0.0 < 0.9 (luck not excluded after 6 trials)",
+      "OOS Sharpe (excess of T-bill) 0.06249220111584715 < 0.5",
+      "only 46% of OOS years positive",
+      "with base costs it does not beat the equal-weight benchmark",
+      "PBO missing or > 0.5 for multiple trials",
+      "Reality Check p missing or > 0.1",
+      "INSUFFICIENT_OBSERVED_SELECTION_EVIDENCE"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "AT_OR_BELOW_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "ts_momentum",
   "kind": "strategy",
   "universe": "metals_etf",
@@ -30,87 +49,90 @@
   },
   "targets": {},
   "targets_observe_only": {},
-  "gate_sharpe": 0.003,
-  "pbo": 0.51,
-  "reality_check_p": 0.868,
-  "dsr": 0.712,
+  "gate_sharpe": 0.06249220111584715,
+  "pbo": null,
+  "reality_check_p": null,
+  "dsr": 0.0,
   "n_trials": 6,
   "oos": {
     "start": "2014-01-14 00:00:00",
-    "end": "2026-12-11 00:00:00",
-    "years": 12.9,
-    "cagr": 0.0173,
-    "vol": 0.0656,
-    "sharpe": 0.294,
-    "sharpe_excess_rf": 0.003,
-    "sortino": 0.004,
-    "max_dd": -0.1816,
-    "max_dd_bars": 1090,
-    "calmar": 0.095,
-    "ulcer": 0.0765,
-    "var95": -0.0062,
-    "cvar95": -0.0107,
-    "omega": 1.064,
-    "tail_ratio": 0.998,
-    "skew": -0.885,
-    "kurtosis": 12.387,
+    "end": "2026-12-15 00:00:00",
+    "years": 12.91,
+    "cagr": 0.0212,
+    "vol": 0.0755,
+    "sharpe": 0.316,
+    "sharpe_excess_rf": 0.062,
+    "sortino": 0.084,
+    "max_dd": -0.1906,
+    "max_dd_bars": 1085,
+    "calmar": 0.111,
+    "ulcer": 0.0793,
+    "var95": -0.0072,
+    "cvar95": -0.0123,
+    "omega": 1.068,
+    "tail_ratio": 1.019,
+    "skew": -0.875,
+    "kurtosis": 11.21,
     "hit_rate": 0.444,
-    "psr": 0.853,
-    "time_in_market": null,
-    "turnover_ann": 1.52,
-    "bench_cagr": 0.0794,
-    "bench_sharpe": 0.432,
-    "info_ratio": -0.439,
-    "beta": 0.209,
-    "up_capture": 0.208,
-    "down_capture": 0.21
+    "psr": 0.87,
+    "time_in_market": 0.849846,
+    "mean_gross_exposure": 0.281826,
+    "mean_unallocated_notional_proxy": 0.718174,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
+    "turnover_ann": 1.83,
+    "bench_cagr": 0.0776,
+    "bench_sharpe": 0.426,
+    "info_ratio": -0.423,
+    "beta": 0.242,
+    "up_capture": 0.241,
+    "down_capture": 0.242
   },
   "trade_stats": null,
   "regimes": {
     "bull": {
       "sharpe": 0.83,
-      "ann_ret": 0.0602,
+      "ann_ret": 0.0719,
       "bars": 2038
     },
     "bear": {
-      "sharpe": -0.96,
-      "ann_ret": -0.0496,
-      "bars": 1210
+      "sharpe": -1.12,
+      "ann_ret": -0.057,
+      "bars": 1212
     },
     "calm": {
-      "sharpe": 0.79,
-      "ann_ret": 0.0407,
+      "sharpe": 0.8,
+      "ann_ret": 0.0462,
       "bars": 1712
     },
     "stressed": {
-      "sharpe": -0.06,
-      "ann_ret": -0.0045,
-      "bars": 1536
+      "sharpe": -0.01,
+      "ann_ret": -0.001,
+      "bars": 1538
     },
     "vix_lt_20": {
       "sharpe": 0.67,
-      "ann_ret": 0.039,
+      "ann_ret": 0.0461,
       "bars": 2353
     },
     "vix_20_30": {
-      "sharpe": -0.13,
-      "ann_ret": -0.0084,
-      "bars": 736
+      "sharpe": -0.03,
+      "ann_ret": -0.0026,
+      "bars": 738
     },
     "vix_ge_30": {
-      "sharpe": -1.06,
-      "ann_ret": -0.1435,
+      "sharpe": -1.28,
+      "ann_ret": -0.1823,
       "bars": 159
     },
     "curve_inverted": {
-      "sharpe": -0.42,
-      "ann_ret": -0.0252,
+      "sharpe": -0.19,
+      "ann_ret": -0.0141,
       "bars": 614
     },
     "curve_normal": {
-      "sharpe": 0.44,
-      "ann_ret": 0.0297,
-      "bars": 2634
+      "sharpe": 0.43,
+      "ann_ret": 0.0327,
+      "bars": 2636
     }
   },
   "robustness": {
@@ -128,15 +150,15 @@
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 0.321,
+      "sharpe_min": 0.333,
       "sharpe_median": 0.345
     }
   },
   "protection_rules_passed": [],
-  "recommended_overlay": "equity_ma_41",
+  "recommended_overlay": "equity_ma_125",
   "kelly_fraction": null,
   "oos_csv": "results/H033_ts_momentum_metals_etf_1d_oos.csv",
-  "validated_at": "2026-12-12T21:02:33+00:00",
+  "validated_at": "2026-12-19T11:18:17+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-11 00:00:00"
+  "data_end": "2026-12-18 00:00:00"
 }

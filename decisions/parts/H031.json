@@ -2,11 +2,25 @@
   "verdict": "REJECT",
   "previous_verdict": "REJECT",
   "reasons": [
-    "OOS Sharpe (USD, excess of US T-bill) -0.35 < 0.5",
+    "OOS Sharpe (USD, excess of US T-bill) -0.3464042933784802 < 0.5",
     "OOS MaxDD -0.8567 worse than -0.45 (local or USD)",
     "with 2x costs it does not beat the equal-weight benchmark",
     "Reality Check p missing or > 0.1"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "REJECT",
+    "reasons": [
+      "OOS Sharpe (USD, excess of US T-bill) -0.3464042933784802 < 0.5",
+      "OOS MaxDD -0.8567 worse than -0.45 (local or USD)",
+      "with base costs it does not beat the equal-weight benchmark",
+      "Reality Check p missing or > 0.1"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "AT_OR_BELOW_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "usdtry_hedge_switch",
   "kind": "strategy",
   "universe": "bist_index",
@@ -32,40 +46,43 @@
     "XBANK.IS": 0.25,
     "XUSIN.IS": 0.25
   },
-  "gate_sharpe": -0.35,
-  "pbo": 0.218,
-  "reality_check_p": 0.994,
-  "dsr": 0.966,
+  "gate_sharpe": -0.3464042933784802,
+  "pbo": 0.19684611201740077,
+  "reality_check_p": 0.9960079840319361,
+  "dsr": 0.970407045642994,
   "n_trials": 4,
   "oos": {
     "start": "2014-01-08 00:00:00",
-    "end": "2026-12-11 00:00:00",
-    "years": 12.91,
-    "cagr": 0.1352,
+    "end": "2026-12-18 00:00:00",
+    "years": 12.93,
+    "cagr": 0.1364,
     "vol": 0.2169,
-    "sharpe": 0.693,
-    "sharpe_excess_rf": 0.605,
-    "sortino": 0.876,
+    "sharpe": 0.698,
+    "sharpe_excess_rf": 0.61,
+    "sortino": 0.884,
     "max_dd": -0.34,
     "max_dd_bars": 1126,
-    "calmar": 0.398,
-    "ulcer": 0.1322,
+    "calmar": 0.401,
+    "ulcer": 0.1325,
     "var95": -0.0199,
-    "cvar95": -0.0325,
-    "omega": 1.156,
+    "cvar95": -0.0324,
+    "omega": 1.157,
     "tail_ratio": 1.166,
-    "skew": -0.171,
-    "kurtosis": 6.453,
+    "skew": -0.172,
+    "kurtosis": 6.449,
     "hit_rate": 0.373,
-    "psr": 0.993,
-    "time_in_market": null,
-    "turnover_ann": 9.68,
-    "bench_cagr": 0.2446,
-    "bench_sharpe": 0.978,
-    "info_ratio": -0.729,
-    "beta": 0.707,
+    "psr": 0.994,
+    "time_in_market": 0.709309,
+    "mean_gross_exposure": 0.709309,
+    "mean_unallocated_notional_proxy": 0.290691,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
+    "turnover_ann": 9.67,
+    "bench_cagr": 0.2458,
+    "bench_sharpe": 0.982,
+    "info_ratio": -0.728,
+    "beta": 0.708,
     "up_capture": 0.695,
-    "down_capture": 0.713
+    "down_capture": 0.714
   },
   "trade_stats": null,
   "regimes": {
@@ -75,14 +92,14 @@
       "bars": 2338
     },
     "bear": {
-      "sharpe": -1.47,
-      "ann_ret": -0.2934,
-      "bars": 901
+      "sharpe": -1.44,
+      "ann_ret": -0.2872,
+      "bars": 906
     },
     "calm": {
-      "sharpe": 0.97,
-      "ann_ret": 0.1669,
-      "bars": 1683
+      "sharpe": 0.98,
+      "ann_ret": 0.1689,
+      "bars": 1688
     },
     "stressed": {
       "sharpe": 0.52,
@@ -90,14 +107,14 @@
       "bars": 1556
     },
     "vix_lt_20": {
-      "sharpe": 1.1,
-      "ann_ret": 0.2276,
-      "bars": 2347
+      "sharpe": 1.11,
+      "ann_ret": 0.2287,
+      "bars": 2348
     },
     "vix_20_30": {
       "sharpe": -0.04,
-      "ann_ret": -0.0106,
-      "bars": 734
+      "ann_ret": -0.0087,
+      "bars": 738
     },
     "vix_ge_30": {
       "sharpe": -0.97,
@@ -107,28 +124,28 @@
   },
   "robustness": {
     "delay": {
-      "sharpe": 0.62,
-      "sharpe_delayed_1bar": 0.367,
-      "retained": 0.591
+      "sharpe": 0.624,
+      "sharpe_delayed_1bar": 0.371,
+      "retained": 0.594
     },
     "neighbourhood": {
       "neighbours": 2,
-      "best_sharpe": 0.619,
-      "neighbour_median": 0.44,
+      "best_sharpe": 0.623,
+      "neighbour_median": 0.442,
       "share_positive": 1.0,
-      "stability": 0.712
+      "stability": 0.71
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 0.614,
-      "sharpe_median": 0.621
+      "sharpe_min": 0.623,
+      "sharpe_median": 0.626
     }
   },
   "protection_rules_passed": [],
   "recommended_overlay": "none",
   "kelly_fraction": null,
   "oos_csv": "results/H031_usdtry_hedge_switch_bist_index_1d_oos.csv",
-  "validated_at": "2026-12-12T21:05:32+00:00",
+  "validated_at": "2026-12-19T11:21:02+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-11 00:00:00"
+  "data_end": "2026-12-18 00:00:00"
 }

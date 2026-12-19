@@ -2,12 +2,31 @@
   "verdict": "WATCH",
   "previous_verdict": "WATCH",
   "reasons": [
-    "DSR 0.827 < 0.9 (luck not excluded after 36 trials)",
-    "OOS Sharpe (excess of T-bill) 0.213 < 0.5",
+    "selection significance lacks observed complete returns",
+    "DSR 0.0 < 0.9 (luck not excluded after 36 trials)",
+    "OOS Sharpe (excess of T-bill) 0.2180597846685184 < 0.5",
     "with 2x costs it does not beat the equal-weight benchmark",
     "PBO missing or > 0.5 for multiple trials",
-    "Reality Check p missing or > 0.1"
+    "Reality Check p missing or > 0.1",
+    "INSUFFICIENT_OBSERVED_SELECTION_EVIDENCE"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "WATCH",
+    "reasons": [
+      "selection significance lacks observed complete returns",
+      "DSR 0.0 < 0.9 (luck not excluded after 36 trials)",
+      "OOS Sharpe (excess of T-bill) 0.2180597846685184 < 0.5",
+      "with base costs it does not beat the equal-weight benchmark",
+      "PBO missing or > 0.5 for multiple trials",
+      "Reality Check p missing or > 0.1",
+      "INSUFFICIENT_OBSERVED_SELECTION_EVIDENCE"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "AT_OR_BELOW_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "halloween",
   "kind": "rule",
   "universe": "index_futures",
@@ -56,39 +75,42 @@
     ],
     "entry_short_next_open": []
   },
-  "gate_sharpe": 0.213,
-  "pbo": 0.67,
-  "reality_check_p": 0.948,
-  "dsr": 0.827,
+  "gate_sharpe": 0.2180597846685184,
+  "pbo": null,
+  "reality_check_p": null,
+  "dsr": 0.0,
   "n_trials": 36,
   "oos": {
     "start": "2004-09-15 00:00:00",
-    "end": "2026-12-11 00:00:00",
-    "years": 22.2,
-    "cagr": 0.0358,
-    "vol": 0.1119,
-    "sharpe": 0.37,
-    "sharpe_excess_rf": 0.213,
-    "sortino": 0.295,
+    "end": "2026-12-18 00:00:00",
+    "years": 22.22,
+    "cagr": 0.0364,
+    "vol": 0.112,
+    "sharpe": 0.375,
+    "sharpe_excess_rf": 0.218,
+    "sortino": 0.302,
     "max_dd": -0.3564,
     "max_dd_bars": 1475,
-    "calmar": 0.1,
-    "ulcer": 0.0852,
+    "calmar": 0.102,
+    "ulcer": 0.0853,
     "var95": -0.01,
     "cvar95": -0.0173,
-    "omega": 1.102,
-    "tail_ratio": 0.967,
-    "skew": -0.851,
-    "kurtosis": 42.725,
+    "omega": 1.103,
+    "tail_ratio": 0.969,
+    "skew": -0.846,
+    "kurtosis": 42.591,
     "hit_rate": 0.314,
-    "psr": 0.958,
-    "time_in_market": null,
+    "psr": 0.96,
+    "time_in_market": 0.577279,
+    "mean_gross_exposure": 0.432869,
+    "mean_unallocated_notional_proxy": 0.567131,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
     "turnover_ann": 1.63,
-    "bench_cagr": 0.0927,
-    "bench_sharpe": 0.554,
-    "info_ratio": -0.482,
+    "bench_cagr": 0.0938,
+    "bench_sharpe": 0.559,
+    "info_ratio": -0.485,
     "beta": 0.417,
-    "up_capture": 0.418,
+    "up_capture": 0.419,
     "down_capture": 0.422
   },
   "trade_stats": {
@@ -128,9 +150,9 @@
       "bars": 4378
     },
     "bear": {
-      "sharpe": -0.91,
-      "ann_ret": -0.163,
-      "bars": 1233
+      "sharpe": -0.89,
+      "ann_ret": -0.1595,
+      "bars": 1238
     },
     "calm": {
       "sharpe": 0.91,
@@ -138,19 +160,19 @@
       "bars": 2916
     },
     "stressed": {
-      "sharpe": 0.14,
-      "ann_ret": 0.0201,
-      "bars": 2695
+      "sharpe": 0.15,
+      "ann_ret": 0.0214,
+      "bars": 2700
     },
     "vix_lt_20": {
       "sharpe": 2.06,
-      "ann_ret": 0.156,
-      "bars": 3819
+      "ann_ret": 0.1561,
+      "bars": 3820
     },
     "vix_20_30": {
-      "sharpe": -1.49,
-      "ann_ret": -0.1803,
-      "bars": 1342
+      "sharpe": -1.46,
+      "ann_ret": -0.1775,
+      "bars": 1346
     },
     "vix_ge_30": {
       "sharpe": -1.08,
@@ -163,33 +185,33 @@
       "bars": 813
     },
     "curve_normal": {
-      "sharpe": 0.3,
-      "ann_ret": 0.0338,
-      "bars": 4798
+      "sharpe": 0.31,
+      "ann_ret": 0.0345,
+      "bars": 4803
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": 0.554,
-      "sharpe_delayed_1bar": 0.551,
-      "retained": 0.994
+      "sharpe": 0.56,
+      "sharpe_delayed_1bar": 0.557,
+      "retained": 0.995
     },
     "neighbourhood": {
       "neighbours": 3,
-      "best_sharpe": 0.544,
-      "neighbour_median": 0.505,
+      "best_sharpe": 0.549,
+      "neighbour_median": 0.51,
       "share_positive": 1.0,
-      "stability": 0.929
+      "stability": 0.93
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 0.545,
-      "sharpe_median": 0.551
+      "sharpe_min": 0.544,
+      "sharpe_median": 0.559
     },
     "random_entry": {
-      "actual_ret_per_exposure_ann": 0.1267,
-      "random_median_ann": 0.0943,
-      "random_p95_ann": 0.1079,
+      "actual_ret_per_exposure_ann": 0.128,
+      "random_median_ann": 0.099,
+      "random_p95_ann": 0.1173,
       "trades_actual": 105,
       "p_value": 0.0
     },
@@ -213,10 +235,10 @@
         15.0
       ],
       "positive_bar_skip_probability": 0.02,
-      "terminal_p05": -0.2261,
-      "terminal_median": 0.8048,
-      "maxdd_p05": -0.558,
-      "probability_drawdown_below_50pct": 0.096,
+      "terminal_p05": -0.1808,
+      "terminal_median": 0.8553,
+      "maxdd_p05": -0.5596,
+      "probability_drawdown_below_50pct": 0.108,
       "diagnostic_only": true,
       "not_broker_fills_or_future_forecast": true
     },
@@ -225,35 +247,35 @@
       "blocks": [
         {
           "from": "2004-09-15 00:00:00",
-          "to": "2010-03-23 00:00:00",
-          "n": 1403,
-          "block_return": 0.0546120576942109,
-          "remaining_return": 1.0697272715391366
+          "to": "2010-03-24 00:00:00",
+          "n": 1404,
+          "block_return": 0.05333759387452033,
+          "remaining_return": 1.1000863405143289
         },
         {
-          "from": "2010-03-24 00:00:00",
-          "to": "2015-10-16 00:00:00",
-          "n": 1403,
-          "block_return": 0.4797606164336682,
-          "remaining_return": 0.47507597679165425
+          "from": "2010-03-25 00:00:00",
+          "to": "2015-10-20 00:00:00",
+          "n": 1404,
+          "block_return": 0.47849162637851317,
+          "remaining_return": 0.49618696066918616
         },
         {
-          "from": "2015-10-19 00:00:00",
-          "to": "2021-05-18 00:00:00",
-          "n": 1403,
-          "block_return": 0.1821440071567005,
-          "remaining_return": 0.8464411471777443
+          "from": "2015-10-21 00:00:00",
+          "to": "2021-05-21 00:00:00",
+          "n": 1404,
+          "block_return": 0.18942248892435454,
+          "remaining_return": 0.8598100451645284
         },
         {
-          "from": "2021-05-19 00:00:00",
-          "to": "2026-12-11 00:00:00",
-          "n": 1402,
-          "block_return": 0.18318123368982026,
-          "remaining_return": 0.8448224790522161
+          "from": "2021-05-24 00:00:00",
+          "to": "2026-12-18 00:00:00",
+          "n": 1404,
+          "block_return": 0.19421393720917232,
+          "remaining_return": 0.8523480792861067
         }
       ],
       "positive_remaining": 4,
-      "worst_remaining_return": 0.47507597679165425,
+      "worst_remaining_return": 0.49618696066918616,
       "diagnostic_only": true,
       "not_new_oos_or_promotion": true
     }
@@ -262,7 +284,7 @@
   "recommended_overlay": "vol_target_0.1",
   "kelly_fraction": 0.888,
   "oos_csv": "results/H068_halloween_index_futures_1d_oos.csv",
-  "validated_at": "2026-12-12T21:08:20+00:00",
+  "validated_at": "2026-12-19T11:23:51+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-11 00:00:00"
+  "data_end": "2026-12-18 00:00:00"
 }

@@ -1,9 +1,30 @@
 {
-  "verdict": "ACCEPT",
-  "previous_verdict": "WATCH",
+  "verdict": "WATCH",
+  "previous_verdict": "ACCEPT",
   "reasons": [
-    "all gate checks passed"
+    "selection significance lacks observed complete returns",
+    "DSR 0.0 < 0.9 (luck not excluded after 18 trials)",
+    "with 2x costs it does not beat the equal-weight benchmark",
+    "PBO missing or > 0.5 for multiple trials",
+    "Reality Check p missing or > 0.1",
+    "INSUFFICIENT_OBSERVED_SELECTION_EVIDENCE"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "WATCH",
+    "reasons": [
+      "selection significance lacks observed complete returns",
+      "DSR 0.0 < 0.9 (luck not excluded after 18 trials)",
+      "with base costs it does not beat the equal-weight benchmark",
+      "PBO missing or > 0.5 for multiple trials",
+      "Reality Check p missing or > 0.1",
+      "INSUFFICIENT_OBSERVED_SELECTION_EVIDENCE"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "AT_OR_BELOW_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "xs_momentum",
   "kind": "strategy",
   "universe": "sp_megacap",
@@ -17,133 +38,135 @@
     "start": "2010-01-01",
     "status": "active"
   },
-  "variant": "xs_momentum|lookback=252,skip=0,top_n=5",
+  "variant": "xs_momentum|lookback=252,skip=0,top_n=10",
   "params": {
     "lookback": 252,
     "skip": 0,
-    "top_n": 5
+    "top_n": 10
   },
-  "targets": {
-    "LLY": 0.2,
-    "MRK": 0.2,
-    "KO": 0.2,
-    "CVX": 0.2,
-    "CSCO": 0.2
-  },
+  "targets": {},
   "targets_observe_only": {
-    "LLY": 0.2,
-    "MRK": 0.2,
-    "KO": 0.2,
-    "CVX": 0.2,
-    "CSCO": 0.2
+    "AAPL": 0.1,
+    "V": 0.1,
+    "XOM": 0.1,
+    "COST": 0.1,
+    "LLY": 0.1,
+    "MRK": 0.1,
+    "KO": 0.1,
+    "CVX": 0.1,
+    "CSCO": 0.1,
+    "ABBV": 0.1
   },
-  "gate_sharpe": 1.148,
-  "pbo": 0.434,
-  "reality_check_p": 0.002,
-  "dsr": 1.0,
+  "gate_sharpe": 1.0678241161123876,
+  "pbo": null,
+  "reality_check_p": null,
+  "dsr": 0.0,
   "n_trials": 18,
   "oos": {
     "start": "2014-01-14 00:00:00",
-    "end": "2026-12-11 00:00:00",
-    "years": 12.9,
-    "cagr": 0.3393,
-    "vol": 0.2697,
-    "sharpe": 1.219,
-    "sharpe_excess_rf": 1.148,
-    "sortino": 1.686,
+    "end": "2026-12-15 00:00:00",
+    "years": 12.91,
+    "cagr": 0.298,
+    "vol": 0.2574,
+    "sharpe": 1.142,
+    "sharpe_excess_rf": 1.068,
+    "sortino": 1.591,
     "max_dd": -0.2905,
-    "max_dd_bars": 324,
-    "calmar": 1.168,
-    "ulcer": 0.0775,
-    "var95": -0.0265,
-    "cvar95": -0.0389,
-    "omega": 1.241,
-    "tail_ratio": 0.999,
-    "skew": -0.049,
-    "kurtosis": 4.732,
-    "hit_rate": 0.554,
+    "max_dd_bars": 321,
+    "calmar": 1.026,
+    "ulcer": 0.0859,
+    "var95": -0.0238,
+    "cvar95": -0.0371,
+    "omega": 1.235,
+    "tail_ratio": 1.036,
+    "skew": 0.3,
+    "kurtosis": 8.986,
+    "hit_rate": 0.549,
     "psr": 1.0,
-    "time_in_market": null,
-    "turnover_ann": 7.42,
-    "bench_cagr": 0.2075,
-    "bench_sharpe": 1.195,
-    "info_ratio": 0.688,
-    "beta": 1.183,
-    "up_capture": 1.333,
-    "down_capture": 1.26
+    "time_in_market": 1.0,
+    "mean_gross_exposure": 0.928472,
+    "mean_unallocated_notional_proxy": 0.071528,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
+    "turnover_ann": 7.11,
+    "bench_cagr": 0.1956,
+    "bench_sharpe": 1.182,
+    "info_ratio": 0.572,
+    "beta": 1.153,
+    "up_capture": 1.251,
+    "down_capture": 1.179
   },
   "trade_stats": null,
   "regimes": {
     "bull": {
-      "sharpe": 1.73,
-      "ann_ret": 0.4309,
+      "sharpe": 1.65,
+      "ann_ret": 0.3871,
       "bars": 2727
     },
     "bear": {
-      "sharpe": -0.57,
-      "ann_ret": -0.2062,
-      "bars": 521
+      "sharpe": -0.55,
+      "ann_ret": -0.1913,
+      "bars": 523
     },
     "calm": {
-      "sharpe": 1.7,
-      "ann_ret": 0.3775,
+      "sharpe": 1.76,
+      "ann_ret": 0.3681,
       "bars": 1688
     },
     "stressed": {
-      "sharpe": 0.88,
-      "ann_ret": 0.2759,
-      "bars": 1560
+      "sharpe": 0.71,
+      "ann_ret": 0.2139,
+      "bars": 1562
     },
     "vix_lt_20": {
-      "sharpe": 2.6,
-      "ann_ret": 0.596,
+      "sharpe": 2.45,
+      "ann_ret": 0.5361,
       "bars": 2353
     },
     "vix_20_30": {
-      "sharpe": -1.1,
-      "ann_ret": -0.3299,
-      "bars": 736
+      "sharpe": -1.09,
+      "ann_ret": -0.3013,
+      "bars": 738
     },
     "vix_ge_30": {
-      "sharpe": -1.09,
-      "ann_ret": -0.5782,
+      "sharpe": -1.0,
+      "ann_ret": -0.5259,
       "bars": 159
     },
     "curve_inverted": {
-      "sharpe": 1.68,
-      "ann_ret": 0.4675,
+      "sharpe": 1.6,
+      "ann_ret": 0.4268,
       "bars": 614
     },
     "curve_normal": {
-      "sharpe": 1.11,
-      "ann_ret": 0.2964,
-      "bars": 2634
+      "sharpe": 1.03,
+      "ann_ret": 0.2631,
+      "bars": 2636
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": 1.254,
-      "sharpe_delayed_1bar": 1.248,
-      "retained": 0.995
+      "sharpe": 1.196,
+      "sharpe_delayed_1bar": 1.177,
+      "retained": 0.984
     },
     "neighbourhood": {
       "neighbours": 5,
-      "best_sharpe": 1.213,
-      "neighbour_median": 1.161,
+      "best_sharpe": 1.157,
+      "neighbour_median": 1.14,
       "share_positive": 1.0,
-      "stability": 0.957
+      "stability": 0.985
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 1.239,
-      "sharpe_median": 1.251
+      "sharpe_min": 1.167,
+      "sharpe_median": 1.194
     }
   },
   "protection_rules_passed": [],
-  "recommended_overlay": "none",
+  "recommended_overlay": "vol_target_0.2",
   "kelly_fraction": null,
   "oos_csv": "results/H005_xs_momentum_sp_megacap_1d_oos.csv",
-  "validated_at": "2026-12-12T20:58:38+00:00",
-  "accepted_at": "2026-12-12T20:58:38+00:00",
-  "data_end": "2026-12-11 00:00:00"
+  "validated_at": "2026-12-19T11:13:22+00:00",
+  "accepted_at": null,
+  "data_end": "2026-12-18 00:00:00"
 }

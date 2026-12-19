@@ -2,15 +2,33 @@
   "verdict": "REJECT",
   "previous_verdict": "REJECT",
   "reasons": [
-    "DSR 0.238 < 0.9 (luck not excluded after 3 trials)",
-    "OOS Sharpe (excess of T-bill) -0.189 < 0.5",
+    "DSR 0.28432156003616416 < 0.9 (luck not excluded after 3 trials)",
+    "OOS Sharpe (excess of T-bill) -0.18937082039541822 < 0.5",
     "OOS MaxDD -0.4554 worse than -0.45 (local or USD)",
-    "bootstrap P(SR>0) 0.344 < 0.85",
+    "bootstrap P(SR>0) 0.36 < 0.85",
     "only 40% of OOS years positive",
     "with 2x costs it does not beat the equal-weight benchmark",
     "PBO missing or > 0.5 for multiple trials",
     "Reality Check p missing or > 0.1"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "REJECT",
+    "reasons": [
+      "DSR 0.28432156003616416 < 0.9 (luck not excluded after 3 trials)",
+      "OOS Sharpe (excess of T-bill) -0.18937082039541822 < 0.5",
+      "OOS MaxDD -0.4554 worse than -0.45 (local or USD)",
+      "bootstrap P(SR>0) 0.36 < 0.85",
+      "only 40% of OOS years positive",
+      "with base costs it does not beat the equal-weight benchmark",
+      "PBO missing or > 0.5 for multiple trials",
+      "Reality Check p missing or > 0.1"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "AT_OR_BELOW_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "real_yield_switch",
   "kind": "strategy",
   "universe": "metals_etf",
@@ -30,40 +48,43 @@
   },
   "targets": {},
   "targets_observe_only": {},
-  "gate_sharpe": -0.189,
-  "pbo": 0.982,
-  "reality_check_p": 0.994,
-  "dsr": 0.238,
+  "gate_sharpe": -0.18937082039541822,
+  "pbo": 0.9782490483958673,
+  "reality_check_p": 0.9900199600798403,
+  "dsr": 0.28432156003616416,
   "n_trials": 3,
   "oos": {
     "start": "2012-01-10 00:00:00",
-    "end": "2026-12-08 00:00:00",
-    "years": 14.9,
-    "cagr": -0.0308,
-    "vol": 0.1735,
+    "end": "2026-12-18 00:00:00",
+    "years": 14.93,
+    "cagr": -0.0307,
+    "vol": 0.1733,
     "sharpe": -0.093,
     "sharpe_excess_rf": -0.189,
     "sortino": -0.259,
     "max_dd": -0.4554,
-    "max_dd_bars": 3716,
-    "calmar": -0.068,
-    "ulcer": 0.2975,
+    "max_dd_bars": 3724,
+    "calmar": -0.067,
+    "ulcer": 0.2978,
     "var95": -0.0183,
     "cvar95": -0.0287,
     "omega": 0.979,
-    "tail_ratio": 0.958,
+    "tail_ratio": 0.957,
     "skew": -0.283,
-    "kurtosis": 5.603,
-    "hit_rate": 0.281,
+    "kurtosis": 5.622,
+    "hit_rate": 0.28,
     "psr": 0.359,
-    "time_in_market": null,
-    "turnover_ann": 13.15,
-    "bench_cagr": 0.0521,
-    "bench_sharpe": 0.331,
-    "info_ratio": -0.562,
-    "beta": 0.502,
-    "up_capture": 0.523,
-    "down_capture": 0.566
+    "time_in_market": 0.559606,
+    "mean_gross_exposure": 0.559606,
+    "mean_unallocated_notional_proxy": 0.440394,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
+    "turnover_ann": 13.13,
+    "bench_cagr": 0.0494,
+    "bench_sharpe": 0.32,
+    "info_ratio": -0.545,
+    "beta": 0.499,
+    "up_capture": 0.521,
+    "down_capture": 0.563
   },
   "trade_stats": null,
   "regimes": {
@@ -74,8 +95,8 @@
     },
     "bear": {
       "sharpe": -0.93,
-      "ann_ret": -0.1645,
-      "bars": 1568
+      "ann_ret": -0.1637,
+      "bars": 1576
     },
     "calm": {
       "sharpe": -0.11,
@@ -84,18 +105,18 @@
     },
     "stressed": {
       "sharpe": -0.08,
-      "ann_ret": -0.0153,
-      "bars": 1745
+      "ann_ret": -0.0152,
+      "bars": 1753
     },
     "vix_lt_20": {
       "sharpe": -0.03,
       "ann_ret": -0.0051,
-      "bars": 2815
+      "bars": 2816
     },
     "vix_20_30": {
       "sharpe": 0.01,
       "ann_ret": 0.0014,
-      "bars": 776
+      "bars": 783
     },
     "vix_ge_30": {
       "sharpe": -1.26,
@@ -110,7 +131,7 @@
     "curve_normal": {
       "sharpe": -0.07,
       "ann_ret": -0.0118,
-      "bars": 3136
+      "bars": 3144
     }
   },
   "robustness": {
@@ -128,15 +149,15 @@
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": -0.053,
-      "sharpe_median": -0.048
+      "sharpe_min": -0.05,
+      "sharpe_median": -0.047
     }
   },
   "protection_rules_passed": [],
   "recommended_overlay": "equity_ma_41",
   "kelly_fraction": null,
   "oos_csv": "results/H040_real_yield_switch_metals_etf_1d_oos.csv",
-  "validated_at": "2026-12-12T21:04:25+00:00",
+  "validated_at": "2026-12-19T11:21:13+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-11 00:00:00"
+  "data_end": "2026-12-18 00:00:00"
 }

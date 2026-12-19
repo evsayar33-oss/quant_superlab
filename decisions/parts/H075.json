@@ -2,11 +2,25 @@
   "verdict": "WATCH",
   "previous_verdict": "WATCH",
   "reasons": [
-    "OOS too short (2.31y < 3.0y)",
-    "DSR 0.709 < 0.9 (luck not excluded after 1 trials)",
-    "OOS Sharpe (excess of T-bill) 0.22 < 0.5",
-    "bootstrap P(SR>0) 0.694 < 0.85"
+    "OOS too short (2.32y < 3.0y)",
+    "DSR 0.7087158261009943 < 0.9 (luck not excluded after 1 trials)",
+    "OOS Sharpe (excess of T-bill) 0.2180323696055349 < 0.5",
+    "bootstrap P(SR>0) 0.702 < 0.85"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "WATCH",
+    "reasons": [
+      "OOS too short (2.32y < 3.0y)",
+      "DSR 0.7087158261009943 < 0.9 (luck not excluded after 1 trials)",
+      "OOS Sharpe (excess of T-bill) 0.2180323696055349 < 0.5",
+      "bootstrap P(SR>0) 0.702 < 0.85"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "ABOVE_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "core_dual_trend_vt_band",
   "kind": "strategy",
   "universe": "crypto_major",
@@ -28,40 +42,43 @@
   "params": {},
   "targets": {},
   "targets_observe_only": {},
-  "gate_sharpe": 0.22,
+  "gate_sharpe": 0.2180323696055349,
   "pbo": null,
   "reality_check_p": null,
-  "dsr": 0.709,
+  "dsr": 0.7087158261009943,
   "n_trials": 1,
   "oos": {
     "start": "2024-08-22 16:00:00",
-    "end": "2026-12-12 16:00:00",
-    "years": 2.31,
-    "cagr": 0.0638,
-    "vol": 0.2782,
-    "sharpe": 0.361,
-    "sharpe_excess_rf": 0.22,
-    "sortino": 0.325,
+    "end": "2026-12-19 04:00:00",
+    "years": 2.32,
+    "cagr": 0.0633,
+    "vol": 0.2771,
+    "sharpe": 0.36,
+    "sharpe_excess_rf": 0.218,
+    "sortino": 0.322,
     "max_dd": -0.2484,
     "max_dd_bars": 3511,
-    "calmar": 0.257,
-    "ulcer": 0.1808,
+    "calmar": 0.255,
+    "ulcer": 0.1812,
     "var95": -0.0087,
     "cvar95": -0.0149,
     "omega": 1.036,
-    "tail_ratio": 1.011,
-    "skew": 0.798,
-    "kurtosis": 20.441,
-    "hit_rate": 0.192,
+    "tail_ratio": 1.009,
+    "skew": 0.801,
+    "kurtosis": 20.622,
+    "hit_rate": 0.191,
     "psr": 0.709,
-    "time_in_market": null,
-    "turnover_ann": 9.41,
-    "bench_cagr": -0.3769,
-    "bench_sharpe": -0.267,
-    "info_ratio": 0.489,
-    "beta": 0.232,
-    "up_capture": 0.241,
-    "down_capture": 0.229
+    "time_in_market": 0.383936,
+    "mean_gross_exposure": 0.230712,
+    "mean_unallocated_notional_proxy": 0.769288,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
+    "turnover_ann": 9.34,
+    "bench_cagr": -0.3633,
+    "bench_sharpe": -0.238,
+    "info_ratio": 0.452,
+    "beta": 0.231,
+    "up_capture": 0.239,
+    "down_capture": 0.228
   },
   "trade_stats": null,
   "regimes": {
@@ -71,9 +88,9 @@
       "bars": 3084
     },
     "bear": {
-      "sharpe": 1.85,
-      "ann_ret": 0.0941,
-      "bars": 1969
+      "sharpe": 1.84,
+      "ann_ret": 0.0923,
+      "bars": 2008
     },
     "calm": {
       "sharpe": 0.18,
@@ -82,18 +99,18 @@
     },
     "stressed": {
       "sharpe": 0.65,
-      "ann_ret": 0.143,
-      "bars": 2516
+      "ann_ret": 0.1408,
+      "bars": 2555
     },
     "vix_lt_20": {
       "sharpe": 0.19,
-      "ann_ret": 0.0551,
-      "bars": 3800
+      "ann_ret": 0.055,
+      "bars": 3802
     },
     "vix_20_30": {
-      "sharpe": 1.17,
-      "ann_ret": 0.2674,
-      "bars": 1115
+      "sharpe": 1.15,
+      "ann_ret": 0.2588,
+      "bars": 1152
     },
     "vix_ge_30": {
       "sharpe": 0.0,
@@ -103,8 +120,8 @@
   },
   "robustness": {
     "delay": {
-      "sharpe": 1.013,
-      "sharpe_delayed_1bar": 1.053,
+      "sharpe": 1.011,
+      "sharpe_delayed_1bar": 1.051,
       "retained": 1.04
     },
     "neighbourhood": {
@@ -112,15 +129,15 @@
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 0.849,
-      "sharpe_median": 0.986
+      "sharpe_min": 0.904,
+      "sharpe_median": 0.962
     }
   },
   "protection_rules_passed": [],
   "recommended_overlay": "vol_target_0.2",
   "kelly_fraction": null,
   "oos_csv": "results/H075_core_dual_trend_vt_band_crypto_major_4h_oos.csv",
-  "validated_at": "2026-12-12T21:08:10+00:00",
+  "validated_at": "2026-12-19T11:24:08+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-12 16:00:00"
+  "data_end": "2026-12-19 04:00:00"
 }

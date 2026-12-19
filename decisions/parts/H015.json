@@ -2,8 +2,29 @@
   "verdict": "WATCH",
   "previous_verdict": "WATCH",
   "reasons": [
-    "OOS MaxDD -0.5277 worse than -0.45 (local or USD)"
+    "selection significance lacks observed complete returns",
+    "DSR 0.0 < 0.9 (luck not excluded after 18 trials)",
+    "OOS MaxDD -0.5277 worse than -0.45 (local or USD)",
+    "PBO missing or > 0.5 for multiple trials",
+    "Reality Check p missing or > 0.1",
+    "INSUFFICIENT_OBSERVED_SELECTION_EVIDENCE"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "WATCH",
+    "reasons": [
+      "selection significance lacks observed complete returns",
+      "DSR 0.0 < 0.9 (luck not excluded after 18 trials)",
+      "OOS MaxDD -0.5277 worse than -0.45 (local or USD)",
+      "PBO missing or > 0.5 for multiple trials",
+      "Reality Check p missing or > 0.1",
+      "INSUFFICIENT_OBSERVED_SELECTION_EVIDENCE"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "ABOVE_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "qvm_composite",
   "kind": "strategy",
   "universe": "bist30",
@@ -31,38 +52,41 @@
     "THYAO.IS": 0.2,
     "TUPRS.IS": 0.2
   },
-  "gate_sharpe": 0.922,
-  "pbo": 0.242,
-  "reality_check_p": 0.0,
-  "dsr": 1.0,
+  "gate_sharpe": 0.9287275571535002,
+  "pbo": null,
+  "reality_check_p": null,
+  "dsr": 0.0,
   "n_trials": 18,
   "oos": {
     "start": "2015-12-16 00:00:00",
-    "end": "2026-12-11 00:00:00",
-    "years": 10.91,
-    "cagr": 0.7234,
-    "vol": 0.3105,
-    "sharpe": 1.91,
-    "sharpe_excess_rf": 1.838,
-    "sortino": 2.825,
+    "end": "2026-12-18 00:00:00",
+    "years": 10.93,
+    "cagr": 0.7274,
+    "vol": 0.3104,
+    "sharpe": 1.918,
+    "sharpe_excess_rf": 1.845,
+    "sortino": 2.838,
     "max_dd": -0.4461,
     "max_dd_bars": 359,
-    "calmar": 1.622,
-    "ulcer": 0.1035,
-    "var95": -0.0271,
+    "calmar": 1.631,
+    "ulcer": 0.1038,
+    "var95": -0.027,
     "cvar95": -0.0424,
-    "omega": 1.403,
-    "tail_ratio": 1.206,
-    "skew": 0.134,
-    "kurtosis": 7.034,
-    "hit_rate": 0.558,
+    "omega": 1.404,
+    "tail_ratio": 1.207,
+    "skew": 0.133,
+    "kurtosis": 7.032,
+    "hit_rate": 0.559,
     "psr": 1.0,
-    "time_in_market": null,
-    "turnover_ann": 4.22,
-    "bench_cagr": 0.4224,
-    "bench_sharpe": 1.464,
-    "info_ratio": 1.267,
-    "beta": 1.0,
+    "time_in_market": 1.0,
+    "mean_gross_exposure": 1.0,
+    "mean_unallocated_notional_proxy": 0.0,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
+    "turnover_ann": 4.21,
+    "bench_cagr": 0.4244,
+    "bench_sharpe": 1.47,
+    "info_ratio": 1.274,
+    "beta": 1.001,
     "up_capture": 1.054,
     "down_capture": 0.912
   },
@@ -74,14 +98,14 @@
       "bars": 2075
     },
     "bear": {
-      "sharpe": -0.46,
-      "ann_ret": -0.1458,
-      "bars": 719
+      "sharpe": -0.42,
+      "ann_ret": -0.1321,
+      "bars": 724
     },
     "calm": {
-      "sharpe": 2.59,
-      "ann_ret": 0.5979,
-      "bars": 1457
+      "sharpe": 2.61,
+      "ann_ret": 0.6022,
+      "bars": 1462
     },
     "stressed": {
       "sharpe": 1.55,
@@ -90,13 +114,13 @@
     },
     "vix_lt_20": {
       "sharpe": 2.12,
-      "ann_ret": 0.6041,
-      "bars": 1949
+      "ann_ret": 0.6065,
+      "bars": 1950
     },
     "vix_20_30": {
-      "sharpe": 1.79,
-      "ann_ret": 0.5925,
-      "bars": 691
+      "sharpe": 1.8,
+      "ann_ret": 0.5948,
+      "bars": 695
     },
     "vix_ge_30": {
       "sharpe": 0.96,
@@ -109,35 +133,35 @@
       "bars": 613
     },
     "curve_normal": {
-      "sharpe": 2.23,
-      "ann_ret": 0.6544,
-      "bars": 2181
+      "sharpe": 2.24,
+      "ann_ret": 0.6572,
+      "bars": 2186
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": 1.605,
-      "sharpe_delayed_1bar": 1.606,
+      "sharpe": 1.612,
+      "sharpe_delayed_1bar": 1.613,
       "retained": 1.001
     },
     "neighbourhood": {
       "neighbours": 5,
-      "best_sharpe": 1.548,
-      "neighbour_median": 1.529,
+      "best_sharpe": 1.555,
+      "neighbour_median": 1.535,
       "share_positive": 1.0,
       "stability": 0.987
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 1.579,
-      "sharpe_median": 1.599
+      "sharpe_min": 1.592,
+      "sharpe_median": 1.609
     }
   },
   "protection_rules_passed": [],
   "recommended_overlay": "dd_brake_0.1",
   "kelly_fraction": null,
   "oos_csv": "results/H015_qvm_composite_bist30_1d_oos.csv",
-  "validated_at": "2026-12-12T20:59:13+00:00",
+  "validated_at": "2026-12-19T11:13:15+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-11 00:00:00"
+  "data_end": "2026-12-18 00:00:00"
 }

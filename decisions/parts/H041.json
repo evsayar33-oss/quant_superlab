@@ -2,14 +2,31 @@
   "verdict": "REJECT",
   "previous_verdict": "REJECT",
   "reasons": [
-    "DSR 0.58 < 0.9 (luck not excluded after 3 trials)",
-    "OOS Sharpe (excess of T-bill) -0.0 < 0.5",
-    "bootstrap P(SR>0) 0.657 < 0.85",
+    "DSR 0.5882889719986152 < 0.9 (luck not excluded after 3 trials)",
+    "OOS Sharpe (excess of T-bill) -0.0006761031792884285 < 0.5",
+    "bootstrap P(SR>0) 0.683 < 0.85",
     "only 33% of OOS years positive",
     "with 2x costs it does not beat the equal-weight benchmark",
     "PBO missing or > 0.5 for multiple trials",
     "Reality Check p missing or > 0.1"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "REJECT",
+    "reasons": [
+      "DSR 0.5882889719986152 < 0.9 (luck not excluded after 3 trials)",
+      "OOS Sharpe (excess of T-bill) -0.0006761031792884285 < 0.5",
+      "bootstrap P(SR>0) 0.683 < 0.85",
+      "only 33% of OOS years positive",
+      "with base costs it does not beat the equal-weight benchmark",
+      "PBO missing or > 0.5 for multiple trials",
+      "Reality Check p missing or > 0.1"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "AT_OR_BELOW_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "dxy_metal_switch",
   "kind": "strategy",
   "universe": "metals_etf",
@@ -23,46 +40,49 @@
     "start": "2008-01-01",
     "status": "active"
   },
-  "variant": "dxy_metal_switch|n=200",
+  "variant": "dxy_metal_switch|n=50",
   "params": {
-    "n": 200
+    "n": 50
   },
   "targets": {},
   "targets_observe_only": {},
-  "gate_sharpe": -0.0,
-  "pbo": 0.619,
-  "reality_check_p": 0.89,
-  "dsr": 0.58,
+  "gate_sharpe": -0.0006761031792884285,
+  "pbo": 0.641653072321914,
+  "reality_check_p": 0.8922155688622755,
+  "dsr": 0.5882889719986152,
   "n_trials": 3,
   "oos": {
     "start": "2012-01-10 00:00:00",
-    "end": "2026-12-08 00:00:00",
-    "years": 14.9,
+    "end": "2026-12-18 00:00:00",
+    "years": 14.93,
     "cagr": 0.0046,
-    "vol": 0.1544,
-    "sharpe": 0.108,
-    "sharpe_excess_rf": -0.0,
-    "sortino": -0.0,
+    "vol": 0.1542,
+    "sharpe": 0.107,
+    "sharpe_excess_rf": -0.001,
+    "sortino": -0.001,
     "max_dd": -0.4083,
     "max_dd_bars": 3330,
     "calmar": 0.011,
-    "ulcer": 0.2123,
+    "ulcer": 0.2122,
     "var95": -0.0139,
     "cvar95": -0.0255,
     "omega": 1.03,
     "tail_ratio": 1.104,
-    "skew": -1.576,
-    "kurtosis": 24.597,
+    "skew": -1.578,
+    "kurtosis": 24.656,
     "hit_rate": 0.209,
     "psr": 0.66,
-    "time_in_market": null,
-    "turnover_ann": 10.6,
-    "bench_cagr": 0.0521,
-    "bench_sharpe": 0.331,
-    "info_ratio": -0.338,
-    "beta": 0.398,
-    "up_capture": 0.39,
-    "down_capture": 0.401
+    "time_in_market": 0.407131,
+    "mean_gross_exposure": 0.407131,
+    "mean_unallocated_notional_proxy": 0.592869,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
+    "turnover_ann": 10.58,
+    "bench_cagr": 0.0494,
+    "bench_sharpe": 0.32,
+    "info_ratio": -0.324,
+    "beta": 0.395,
+    "up_capture": 0.389,
+    "down_capture": 0.399
   },
   "trade_stats": null,
   "regimes": {
@@ -73,8 +93,8 @@
     },
     "bear": {
       "sharpe": -0.83,
-      "ann_ret": -0.0791,
-      "bars": 1568
+      "ann_ret": -0.0787,
+      "bars": 1576
     },
     "calm": {
       "sharpe": 0.47,
@@ -83,18 +103,18 @@
     },
     "stressed": {
       "sharpe": -0.16,
-      "ann_ret": -0.0296,
-      "bars": 1745
+      "ann_ret": -0.0295,
+      "bars": 1753
     },
     "vix_lt_20": {
       "sharpe": 0.35,
-      "ann_ret": 0.0499,
-      "bars": 2815
+      "ann_ret": 0.0498,
+      "bars": 2816
     },
     "vix_20_30": {
       "sharpe": -0.0,
       "ann_ret": -0.0004,
-      "bars": 776
+      "bars": 783
     },
     "vix_ge_30": {
       "sharpe": -1.98,
@@ -108,34 +128,34 @@
     },
     "curve_normal": {
       "sharpe": 0.25,
-      "ann_ret": 0.0377,
-      "bars": 3136
+      "ann_ret": 0.0376,
+      "bars": 3144
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": 0.359,
-      "sharpe_delayed_1bar": 0.359,
-      "retained": 0.999
+      "sharpe": 0.3,
+      "sharpe_delayed_1bar": 0.156,
+      "retained": 0.522
     },
     "neighbourhood": {
       "neighbours": 2,
-      "best_sharpe": 0.355,
-      "neighbour_median": 0.263,
+      "best_sharpe": 0.299,
+      "neighbour_median": 0.291,
       "share_positive": 1.0,
-      "stability": 0.74
+      "stability": 0.975
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 0.357,
-      "sharpe_median": 0.361
+      "sharpe_min": 0.297,
+      "sharpe_median": 0.302
     }
   },
   "protection_rules_passed": [],
   "recommended_overlay": "none",
   "kelly_fraction": null,
   "oos_csv": "results/H041_dxy_metal_switch_metals_etf_1d_oos.csv",
-  "validated_at": "2026-12-12T21:04:56+00:00",
+  "validated_at": "2026-12-19T11:20:59+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-11 00:00:00"
+  "data_end": "2026-12-18 00:00:00"
 }

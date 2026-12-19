@@ -2,11 +2,24 @@
   "verdict": "WATCH",
   "previous_verdict": "WATCH",
   "reasons": [
-    "OOS Sharpe (USD, excess of US T-bill) 0.468 < 0.5",
+    "OOS Sharpe (USD, excess of US T-bill) 0.47208111994194574 < 0.5",
     "OOS MaxDD -0.5104 worse than -0.45 (local or USD)",
     "with 2x costs it does not beat the equal-weight benchmark",
     "Reality Check p missing or > 0.1"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "WATCH",
+    "reasons": [
+      "OOS Sharpe (USD, excess of US T-bill) 0.47208111994194574 < 0.5",
+      "OOS MaxDD -0.5104 worse than -0.45 (local or USD)",
+      "Reality Check p missing or > 0.1"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "AT_OR_BELOW_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "high_52w",
   "kind": "strategy",
   "universe": "bist30",
@@ -30,44 +43,47 @@
     "BIMAS.IS": 0.1,
     "GARAN.IS": 0.1,
     "KCHOL.IS": 0.1,
-    "KRDMD.IS": 0.1,
     "THYAO.IS": 0.1,
     "TOASO.IS": 0.1,
     "TUPRS.IS": 0.1,
     "ALARK.IS": 0.1,
-    "TAVHL.IS": 0.1
+    "TAVHL.IS": 0.1,
+    "PGSUS.IS": 0.1
   },
-  "gate_sharpe": 0.468,
-  "pbo": 0.366,
-  "reality_check_p": 0.152,
-  "dsr": 1.0,
+  "gate_sharpe": 0.47208111994194574,
+  "pbo": 0.34692767808591624,
+  "reality_check_p": 0.1437125748502994,
+  "dsr": 0.9999987619336242,
   "n_trials": 3,
   "oos": {
     "start": "2015-12-16 00:00:00",
-    "end": "2026-12-11 00:00:00",
-    "years": 10.91,
-    "cagr": 0.4643,
-    "vol": 0.2782,
-    "sharpe": 1.511,
-    "sharpe_excess_rf": 1.431,
-    "sortino": 2.12,
+    "end": "2026-12-18 00:00:00",
+    "years": 10.93,
+    "cagr": 0.4661,
+    "vol": 0.2781,
+    "sharpe": 1.516,
+    "sharpe_excess_rf": 1.435,
+    "sortino": 2.128,
     "max_dd": -0.3271,
     "max_dd_bars": 375,
-    "calmar": 1.42,
-    "ulcer": 0.0983,
+    "calmar": 1.425,
+    "ulcer": 0.0988,
     "var95": -0.0241,
     "cvar95": -0.0392,
-    "omega": 1.305,
+    "omega": 1.306,
     "tail_ratio": 1.184,
-    "skew": -0.086,
+    "skew": -0.087,
     "kurtosis": 6.862,
     "hit_rate": 0.539,
     "psr": 1.0,
-    "time_in_market": null,
-    "turnover_ann": 11.73,
-    "bench_cagr": 0.4224,
-    "bench_sharpe": 1.464,
-    "info_ratio": 0.256,
+    "time_in_market": 1.0,
+    "mean_gross_exposure": 1.0,
+    "mean_unallocated_notional_proxy": 0.0,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
+    "turnover_ann": 11.71,
+    "bench_cagr": 0.4244,
+    "bench_sharpe": 1.47,
+    "info_ratio": 0.255,
     "beta": 0.936,
     "up_capture": 0.94,
     "down_capture": 0.896
@@ -76,18 +92,18 @@
   "regimes": {
     "bull": {
       "sharpe": 2.3,
-      "ann_ret": 0.6436,
+      "ann_ret": 0.6437,
       "bars": 2075
     },
     "bear": {
-      "sharpe": -0.84,
-      "ann_ret": -0.2239,
-      "bars": 719
+      "sharpe": -0.8,
+      "ann_ret": -0.2148,
+      "bars": 724
     },
     "calm": {
-      "sharpe": 2.07,
-      "ann_ret": 0.4386,
-      "bars": 1457
+      "sharpe": 2.08,
+      "ann_ret": 0.4409,
+      "bars": 1462
     },
     "stressed": {
       "sharpe": 1.19,
@@ -96,13 +112,13 @@
     },
     "vix_lt_20": {
       "sharpe": 1.88,
-      "ann_ret": 0.4965,
-      "bars": 1949
+      "ann_ret": 0.4979,
+      "bars": 1950
     },
     "vix_20_30": {
-      "sharpe": 0.9,
-      "ann_ret": 0.2653,
-      "bars": 691
+      "sharpe": 0.91,
+      "ann_ret": 0.267,
+      "bars": 695
     },
     "vix_ge_30": {
       "sharpe": 0.42,
@@ -115,35 +131,35 @@
       "bars": 613
     },
     "curve_normal": {
-      "sharpe": 1.46,
-      "ann_ret": 0.3792,
-      "bars": 2181
+      "sharpe": 1.47,
+      "ann_ret": 0.3808,
+      "bars": 2186
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": 1.457,
-      "sharpe_delayed_1bar": 1.499,
+      "sharpe": 1.461,
+      "sharpe_delayed_1bar": 1.503,
       "retained": 1.028
     },
     "neighbourhood": {
       "neighbours": 2,
-      "best_sharpe": 1.432,
-      "neighbour_median": 1.269,
+      "best_sharpe": 1.436,
+      "neighbour_median": 1.274,
       "share_positive": 1.0,
-      "stability": 0.886
+      "stability": 0.887
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 1.412,
-      "sharpe_median": 1.438
+      "sharpe_min": 1.427,
+      "sharpe_median": 1.454
     }
   },
   "protection_rules_passed": [],
   "recommended_overlay": "dd_brake_0.2",
   "kelly_fraction": null,
   "oos_csv": "results/H010_high_52w_bist30_1d_oos.csv",
-  "validated_at": "2026-12-12T20:57:13+00:00",
+  "validated_at": "2026-12-19T11:11:48+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-11 00:00:00"
+  "data_end": "2026-12-18 00:00:00"
 }

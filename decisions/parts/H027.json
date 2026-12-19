@@ -2,11 +2,25 @@
   "verdict": "WATCH",
   "previous_verdict": "WATCH",
   "reasons": [
-    "DSR 0.867 < 0.9 (luck not excluded after 12 trials)",
-    "OOS Sharpe (excess of T-bill) 0.391 < 0.5",
+    "DSR 0.8627674015195476 < 0.9 (luck not excluded after 12 trials)",
+    "OOS Sharpe (excess of T-bill) 0.38961063480887237 < 0.5",
     "with 2x costs it does not beat the equal-weight benchmark",
     "Reality Check p missing or > 0.1"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "WATCH",
+    "reasons": [
+      "DSR 0.8627674015195476 < 0.9 (luck not excluded after 12 trials)",
+      "OOS Sharpe (excess of T-bill) 0.38961063480887237 < 0.5",
+      "with base costs it does not beat the equal-weight benchmark",
+      "Reality Check p missing or > 0.1"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "AT_OR_BELOW_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "macro_risk_switch",
   "kind": "strategy",
   "universe": "global_assets",
@@ -28,40 +42,43 @@
   },
   "targets": {},
   "targets_observe_only": {},
-  "gate_sharpe": 0.391,
-  "pbo": 0.173,
-  "reality_check_p": 1.0,
-  "dsr": 0.867,
+  "gate_sharpe": 0.38961063480887237,
+  "pbo": 0.2392604676454595,
+  "reality_check_p": 0.998003992015968,
+  "dsr": 0.8627674015195476,
   "n_trials": 12,
   "oos": {
     "start": "2012-01-10 00:00:00",
-    "end": "2026-12-08 00:00:00",
-    "years": 14.9,
-    "cagr": 0.0428,
+    "end": "2026-12-18 00:00:00",
+    "years": 14.93,
+    "cagr": 0.0427,
     "vol": 0.0711,
-    "sharpe": 0.625,
-    "sharpe_excess_rf": 0.391,
-    "sortino": 0.542,
+    "sharpe": 0.624,
+    "sharpe_excess_rf": 0.39,
+    "sortino": 0.54,
     "max_dd": -0.1369,
     "max_dd_bars": 945,
-    "calmar": 0.313,
+    "calmar": 0.312,
     "ulcer": 0.0558,
     "var95": -0.0076,
     "cvar95": -0.0112,
     "omega": 1.132,
     "tail_ratio": 1.009,
-    "skew": -0.503,
-    "kurtosis": 4.003,
-    "hit_rate": 0.393,
+    "skew": -0.504,
+    "kurtosis": 4.018,
+    "hit_rate": 0.392,
     "psr": 0.991,
-    "time_in_market": null,
-    "turnover_ann": 7.52,
-    "bench_cagr": 0.0808,
-    "bench_sharpe": 0.752,
-    "info_ratio": -0.458,
-    "beta": 0.406,
-    "up_capture": 0.579,
-    "down_capture": 0.587
+    "time_in_market": 0.711549,
+    "mean_gross_exposure": 0.711549,
+    "mean_unallocated_notional_proxy": 0.288451,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
+    "turnover_ann": 7.5,
+    "bench_cagr": 0.0803,
+    "bench_sharpe": 0.747,
+    "info_ratio": -0.454,
+    "beta": 0.404,
+    "up_capture": 0.577,
+    "down_capture": 0.584
   },
   "trade_stats": null,
   "regimes": {
@@ -71,9 +88,9 @@
       "bars": 3229
     },
     "bear": {
-      "sharpe": -2.94,
-      "ann_ret": -0.0676,
-      "bars": 521
+      "sharpe": -2.92,
+      "ann_ret": -0.0666,
+      "bars": 529
     },
     "calm": {
       "sharpe": 0.67,
@@ -82,18 +99,18 @@
     },
     "stressed": {
       "sharpe": 0.58,
-      "ann_ret": 0.0435,
-      "bars": 1695
+      "ann_ret": 0.0433,
+      "bars": 1703
     },
     "vix_lt_20": {
       "sharpe": 1.84,
-      "ann_ret": 0.129,
-      "bars": 2815
+      "ann_ret": 0.1289,
+      "bars": 2816
     },
     "vix_20_30": {
-      "sharpe": -3.02,
-      "ann_ret": -0.2298,
-      "bars": 776
+      "sharpe": -3.01,
+      "ann_ret": -0.2278,
+      "bars": 783
     },
     "vix_ge_30": {
       "sharpe": -2.77,
@@ -107,34 +124,34 @@
     },
     "curve_normal": {
       "sharpe": 0.59,
-      "ann_ret": 0.0442,
-      "bars": 3136
+      "ann_ret": 0.0441,
+      "bars": 3144
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": 0.566,
-      "sharpe_delayed_1bar": 0.629,
-      "retained": 1.111
+      "sharpe": 0.564,
+      "sharpe_delayed_1bar": 0.63,
+      "retained": 1.117
     },
     "neighbourhood": {
       "neighbours": 4,
-      "best_sharpe": 0.563,
-      "neighbour_median": 0.482,
+      "best_sharpe": 0.561,
+      "neighbour_median": 0.48,
       "share_positive": 1.0,
-      "stability": 0.856
+      "stability": 0.855
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": 0.557,
-      "sharpe_median": 0.569
+      "sharpe_min": 0.553,
+      "sharpe_median": 0.57
     }
   },
   "protection_rules_passed": [],
   "recommended_overlay": "dd_brake_0.1",
   "kelly_fraction": null,
   "oos_csv": "results/H027_macro_risk_switch_global_assets_1d_oos.csv",
-  "validated_at": "2026-12-12T21:01:39+00:00",
+  "validated_at": "2026-12-19T11:17:26+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-11 00:00:00"
+  "data_end": "2026-12-18 00:00:00"
 }

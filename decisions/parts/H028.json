@@ -2,11 +2,25 @@
   "verdict": "REJECT",
   "previous_verdict": "REJECT",
   "reasons": [
-    "DSR 0.018 < 0.9 (luck not excluded after 290 trials)",
-    "OOS Sharpe (excess of T-bill) 0.053 < 0.5",
+    "DSR 0.00015232534379401352 < 0.9 (luck not excluded after 290 trials)",
+    "OOS Sharpe (excess of T-bill) 0.03672149015847009 < 0.5",
     "only 25% of OOS years positive",
     "Reality Check p missing or > 0.1"
   ],
+  "research_cost_review": {
+    "policy": "BASE_COST_RESEARCH_V1",
+    "status": "REJECT",
+    "reasons": [
+      "DSR 0.00015232534379401352 < 0.9 (luck not excluded after 290 trials)",
+      "OOS Sharpe (excess of T-bill) 0.03672149015847009 < 0.5",
+      "only 25% of OOS years positive",
+      "Reality Check p missing or > 0.1"
+    ],
+    "base_cost_basis": "MODELLED_COMMISSION_AND_SLIPPAGE_NOT_OBSERVED_FILLS",
+    "stress_2x_status": "ABOVE_BASE_COST_BENCHMARK",
+    "stress_is_research_veto": false,
+    "trade_authorized": false
+  },
   "strategy": "rsi_reversal",
   "kind": "rule",
   "universe": "crypto_major",
@@ -39,73 +53,91 @@
   },
   "targets": {},
   "targets_observe_only": {
-    "positions": {},
+    "positions": {
+      "AVAX/USDT": -0.1
+    },
     "entry_long_next_open": [],
-    "exit_long_next_open": [],
-    "entry_short_next_open": []
+    "exit_long_next_open": [
+      "BTC/USDT",
+      "ETH/USDT",
+      "SOL/USDT",
+      "BNB/USDT",
+      "XRP/USDT",
+      "ADA/USDT",
+      "DOGE/USDT",
+      "AVAX/USDT",
+      "LINK/USDT",
+      "DOT/USDT"
+    ],
+    "entry_short_next_open": [
+      "LINK/USDT"
+    ]
   },
-  "gate_sharpe": 0.053,
-  "pbo": 0.263,
-  "reality_check_p": 0.73,
-  "dsr": 0.018,
+  "gate_sharpe": 0.03672149015847009,
+  "pbo": 0.2544861337683524,
+  "reality_check_p": 0.7105788423153693,
+  "dsr": 0.00015232534379401352,
   "n_trials": 290,
   "oos": {
     "start": "2023-07-14 16:00:00",
-    "end": "2026-12-12 16:00:00",
-    "years": 3.41,
-    "cagr": 0.0445,
-    "vol": 0.0955,
-    "sharpe": 0.504,
-    "sharpe_excess_rf": 0.053,
-    "sortino": 0.078,
+    "end": "2026-12-19 04:00:00",
+    "years": 3.43,
+    "cagr": 0.0429,
+    "vol": 0.0952,
+    "sharpe": 0.489,
+    "sharpe_excess_rf": 0.037,
+    "sortino": 0.054,
     "max_dd": -0.1424,
     "max_dd_bars": 5756,
-    "calmar": 0.312,
-    "ulcer": 0.0501,
+    "calmar": 0.301,
+    "ulcer": 0.0499,
     "var95": -0.0008,
     "cvar95": -0.0042,
-    "omega": 1.101,
-    "tail_ratio": 1.29,
-    "skew": 1.559,
-    "kurtosis": 121.841,
+    "omega": 1.098,
+    "tail_ratio": 1.256,
+    "skew": 1.565,
+    "kurtosis": 122.64,
     "hit_rate": 0.075,
-    "psr": 0.825,
-    "time_in_market": null,
-    "turnover_ann": 6.79,
-    "bench_cagr": -0.0923,
-    "bench_sharpe": 0.173,
-    "info_ratio": -0.095,
+    "psr": 0.819,
+    "time_in_market": 0.146371,
+    "mean_gross_exposure": 0.045945,
+    "mean_unallocated_notional_proxy": 0.954055,
+    "exposure_basis": "SIMULATED_HELD_WEIGHT_SNAPSHOTS_NOT_INTRABAR_OR_MARGIN",
+    "turnover_ann": 6.73,
+    "bench_cagr": -0.0777,
+    "bench_sharpe": 0.197,
+    "info_ratio": -0.122,
     "beta": -0.016,
     "up_capture": -0.019,
     "down_capture": -0.024
   },
   "trade_stats": {
-    "n_trades": 87,
-    "trades_per_year": 25.5,
-    "win_rate": 0.701,
+    "n_trades": 86,
+    "trades_per_year": 25.1,
+    "win_rate": 0.698,
     "avg_trade": 0.0066,
-    "median_trade": 0.0092,
-    "avg_win": 0.03,
+    "median_trade": 0.0104,
+    "avg_win": 0.0305,
     "avg_loss": -0.0485,
-    "profit_factor": 1.453,
-    "payoff": 0.619,
+    "profit_factor": 1.45,
+    "payoff": 0.628,
     "expectancy_r": null,
     "sqn": null,
-    "kelly_fraction": 0.218,
+    "kelly_fraction": 0.216,
     "max_consec_losses": 4,
-    "avg_bars": 19.2,
-    "avg_bars_win": 17.6,
+    "avg_bars": 19.4,
+    "avg_bars_win": 17.9,
     "avg_bars_loss": 22.8,
-    "avg_mfe": 0.0304,
-    "avg_mae": -0.054,
-    "edge_ratio": 0.562,
+    "avg_mfe": 0.0306,
+    "avg_mae": -0.0541,
+    "edge_ratio": 0.566,
     "exit_reasons": {
-      "signal": 87
+      "signal": 86
     },
     "long_short": {
       "-1": {
-        "count": 45,
-        "mean": 0.0176
+        "count": 44,
+        "mean": 0.018
       },
       "1": {
         "count": 42,
@@ -120,9 +152,9 @@
       "bars": 5505
     },
     "bear": {
-      "sharpe": 1.34,
-      "ann_ret": 0.1958,
-      "bars": 1978
+      "sharpe": 1.3,
+      "ann_ret": 0.1873,
+      "bars": 2017
     },
     "calm": {
       "sharpe": 0.03,
@@ -130,56 +162,56 @@
       "bars": 3395
     },
     "stressed": {
-      "sharpe": 1.27,
-      "ann_ret": 0.0848,
-      "bars": 4088
+      "sharpe": 1.23,
+      "ann_ret": 0.0816,
+      "bars": 4127
     },
     "vix_lt_20": {
-      "sharpe": 0.23,
-      "ann_ret": 0.0224,
-      "bars": 6104
+      "sharpe": 0.22,
+      "ann_ret": 0.0217,
+      "bars": 6106
     },
     "vix_20_30": {
-      "sharpe": 1.93,
-      "ann_ret": 0.1745,
-      "bars": 1235
+      "sharpe": 1.86,
+      "ann_ret": 0.1653,
+      "bars": 1272
     },
     "vix_ge_30": {
-      "sharpe": 3.04,
-      "ann_ret": 0.0518,
+      "sharpe": 3.03,
+      "ann_ret": 0.051,
       "bars": 144
     }
   },
   "robustness": {
     "delay": {
-      "sharpe": -0.583,
-      "sharpe_delayed_1bar": -0.502,
+      "sharpe": -0.596,
+      "sharpe_delayed_1bar": -0.505,
       "retained": null
     },
     "neighbourhood": {
       "neighbours": 13,
-      "best_sharpe": -0.583,
-      "neighbour_median": -0.755,
+      "best_sharpe": -0.596,
+      "neighbour_median": -0.773,
       "share_positive": 0.0,
       "stability": null
     },
     "noise": {
       "noise_bp": 0.002,
-      "sharpe_min": -0.69,
-      "sharpe_median": -0.614
+      "sharpe_min": -0.768,
+      "sharpe_median": -0.62
     },
     "random_entry": {
-      "actual_ret_per_exposure_ann": -0.8936,
-      "random_median_ann": -0.9336,
-      "random_p95_ann": -0.2094,
-      "trades_actual": 1117,
-      "p_value": 0.48
+      "actual_ret_per_exposure_ann": -0.9124,
+      "random_median_ann": -1.26,
+      "random_p95_ann": -0.5405,
+      "trades_actual": 1118,
+      "p_value": 0.28
     },
     "mc_trade_shuffle": {
-      "maxdd_median": -0.7825,
-      "maxdd_p95": -0.817,
-      "final_p05": -0.7542,
-      "final_median": -0.7542,
+      "maxdd_median": -0.7863,
+      "maxdd_p95": -0.8198,
+      "final_p05": -0.7587,
+      "final_median": -0.7587,
       "terminal_wealth_order_invariant": true,
       "terminal_profit_interval_is_not_a_forecast": true,
       "method": "TRADE_ORDER_PERMUTATION_DRAWDOWN_ONLY",
@@ -195,9 +227,9 @@
         15.0
       ],
       "positive_bar_skip_probability": 0.02,
-      "terminal_p05": -0.1513,
-      "terminal_median": 0.1036,
-      "maxdd_p05": -0.2485,
+      "terminal_p05": -0.1634,
+      "terminal_median": 0.1085,
+      "maxdd_p05": -0.2615,
       "probability_drawdown_below_50pct": 0.0,
       "diagnostic_only": true,
       "not_broker_fills_or_future_forecast": true
@@ -207,44 +239,46 @@
       "blocks": [
         {
           "from": "2023-07-14 16:00:00",
-          "to": "2024-05-21 08:00:00",
-          "n": 1871,
-          "block_return": -0.0025891192988661614,
-          "remaining_return": 0.1632608558024899
+          "to": "2024-05-23 00:00:00",
+          "n": 1881,
+          "block_return": -0.0025679746853182186,
+          "remaining_return": 0.15807578439190567
         },
         {
-          "from": "2024-05-21 12:00:00",
-          "to": "2025-03-29 04:00:00",
-          "n": 1871,
+          "from": "2024-05-23 04:00:00",
+          "to": "2025-04-01 12:00:00",
+          "n": 1881,
           "block_return": 0.0,
-          "remaining_return": 0.16024903467111612
+          "remaining_return": 0.15510187509390722
         },
         {
-          "from": "2025-03-29 08:00:00",
-          "to": "2026-02-04 00:00:00",
-          "n": 1871,
-          "block_return": 0.00037892903563417136,
-          "remaining_return": 0.1598095491571347
+          "from": "2025-04-01 16:00:00",
+          "to": "2026-02-08 20:00:00",
+          "n": 1880,
+          "block_return": 0.0004508914042214358,
+          "remaining_return": 0.15458128431733362
         },
         {
-          "from": "2026-02-04 04:00:00",
-          "to": "2026-12-12 16:00:00",
-          "n": 1870,
-          "block_return": 0.16282022945432684,
-          "remaining_return": -0.0022111713557110145
+          "from": "2026-02-09 00:00:00",
+          "to": "2026-12-19 04:00:00",
+          "n": 1880,
+          "block_return": 0.15755385330952498,
+          "remaining_return": -0.0021182411588086284
         }
       ],
       "positive_remaining": 3,
-      "worst_remaining_return": -0.0022111713557110145,
+      "worst_remaining_return": -0.0021182411588086284,
       "diagnostic_only": true,
       "not_new_oos_or_promotion": true
     }
   },
-  "protection_rules_passed": [],
+  "protection_rules_passed": [
+    "dd_brake"
+  ],
   "recommended_overlay": "equity_ma_1095",
-  "kelly_fraction": 0.218,
+  "kelly_fraction": 0.216,
   "oos_csv": "results/H028_rsi_reversal_crypto_major_4h_oos.csv",
-  "validated_at": "2026-12-12T21:05:17+00:00",
+  "validated_at": "2026-12-19T11:20:15+00:00",
   "accepted_at": null,
-  "data_end": "2026-12-12 16:00:00"
+  "data_end": "2026-12-19 04:00:00"
 }
